@@ -1,0 +1,65 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "token-usage-graph"
+version = "2.0.0"
+description = "Every AI coding tool on your machine writes down what it spent. Count it once, price it on the day, graph it."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "Charlie Morgan" }]
+keywords = ["claude-code", "codex", "tokens", "usage", "llm", "observability", "cost"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.9",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Topic :: System :: Monitoring",
+]
+dependencies = []
+
+[project.optional-dependencies]
+chart = ["matplotlib>=3.5"]
+dev = ["matplotlib>=3.5", "pytest>=7", "ruff>=0.5"]
+
+[project.urls]
+Homepage = "https://github.com/marliechorgan/token-usage-graph"
+Issues = "https://github.com/marliechorgan/token-usage-graph/issues"
+Changelog = "https://github.com/marliechorgan/token-usage-graph/blob/main/CHANGELOG.md"
+
+[project.scripts]
+token-usage-graph = "token_usage_graph.__main__:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src", "."]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py39"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "C4", "SIM", "RUF"]
+ignore = [
+    "E402",   # matplotlib needs its backend set before pyplot is imported
+    "B008",   # argparse defaults are evaluated once on purpose
+    "SIM105", # contextlib.suppress is not clearer than a narrow except here
+    "RUF001", # en dashes in prose and chart labels are deliberate typography
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501"]

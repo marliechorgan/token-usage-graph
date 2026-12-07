@@ -1,0 +1,1208 @@
+<!doctype html>
+<!-- What your Claude week buys: turns the weekly-limit percent bar into work and dollars. One file, works offline, makes no network requests; open it in a browser. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>What your Claude week buys</title>
+<style>
+:root{
+  --bg:#ffffff; --fg:#000000; --line:#000000;
+  --haiku:#00a65a; --sonnet:#0057ff; --opus:#7a00ff; --fable:#ff7a00; --warn:#e8001c;
+  --on-haiku:#000; --on-sonnet:#fff; --on-opus:#fff; --on-fable:#000;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme:dark){
+  :root{ --bg:#000000; --fg:#ffffff; --line:#ffffff; --sonnet:#2f7bff; --opus:#9b3dff; }
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 var(--sans);overflow-wrap:break-word}
+.wrap{max-width:980px;margin:0 auto;padding:14px 16px 64px}
+h1{font-size:1.5rem;line-height:1.15;margin:4px 0 6px;letter-spacing:-.02em;font-weight:800}
+h2{font-size:1.45rem;line-height:1.2;margin:0 0 4px;letter-spacing:-.015em;font-weight:800}
+h3{font-size:1.1rem;line-height:1.25;margin:0 0 8px;font-weight:800}
+p{margin:0 0 8px}
+a{color:var(--sonnet)}
+.lede{font-size:1rem;max-width:58ch;margin-bottom:12px}
+.kicker{font:700 .72rem/1 var(--mono);text-transform:uppercase;letter-spacing:.1em;margin:0 0 8px}
+.small{font-size:.86rem}
+section{margin-top:56px}
+hr{border:0;border-top:2px solid var(--line);margin:0 0 18px}
+button{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--sonnet);outline-offset:2px}
+
+/* pills */
+.row{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin-bottom:8px}
+.pills{display:flex;flex-wrap:wrap;gap:6px}
+.pill{position:relative;display:block}
+.pill input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.pill span{display:block;padding:6px 11px;border:1.5px solid var(--line);border-radius:999px;font-size:.9rem;line-height:1.2;font-weight:600;white-space:nowrap}
+.pill input:checked+span{background:var(--fg);color:var(--bg)}
+.pill input:focus-visible+span{outline:3px solid var(--sonnet);outline-offset:2px}
+.btn{border:1.5px solid var(--line);background:var(--bg);padding:6px 12px;border-radius:999px;font-size:.9rem;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--fg);color:var(--bg)}
+.btn.solid{background:var(--fg);color:var(--bg)}
+
+/* the answer */
+.hero{margin:14px 0 4px}
+.pct{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;font-weight:850;letter-spacing:-.03em;line-height:1.05}
+.plab{font-size:1.9rem}
+.pval{font-size:3.1rem}
+.psub{font-size:1rem;font-weight:600;margin:4px 0 8px}
+.verdict{font-size:1.05rem;font-weight:500;max-width:46ch;margin:0}
+.verdict b{font-weight:800}
+.big{font-size:2.6rem;font-weight:850;letter-spacing:-.035em;line-height:1}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 20px;margin:14px 0 2px}
+@media (min-width:700px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.stats .big{font-size:1.6rem}
+.stat .k{font-size:.82rem;font-weight:600}
+.compare{font-size:1rem;font-weight:600;margin:10px 0 0}
+
+/* the week bar */
+.week{position:relative;margin:30px 0 6px;user-select:none;-webkit-user-select:none}
+.track{position:relative;height:58px;border:2px solid var(--line);border-radius:8px;display:flex;overflow:visible;touch-action:pan-y;cursor:ew-resize;background:var(--bg)}
+.seg{height:100%;display:flex;align-items:center;justify-content:center;overflow:hidden;font-weight:800;font-size:.9rem;white-space:nowrap;min-width:0}
+.seg span{position:relative;z-index:3;background:inherit;padding:3px 6px;border-radius:4px}
+.seg:first-child{border-radius:6px 0 0 6px}.seg:last-child{border-radius:0 6px 6px 0}
+.seg[data-m=haiku]{background:var(--haiku);color:var(--on-haiku)}
+.seg[data-m=sonnet]{background:var(--sonnet);color:var(--on-sonnet)}
+.seg[data-m=opus]{background:var(--opus);color:var(--on-opus)}
+.seg[data-m=fable]{background:var(--fable);color:var(--on-fable)}
+.wall{position:absolute;left:50%;top:-24px;bottom:-6px;width:0;border-left:3px solid var(--warn);transform:translateX(-1.5px);pointer-events:none;z-index:2;display:none}
+.wall span{position:absolute;top:-2px;right:6px;font:800 .74rem/1 var(--sans);color:var(--warn);white-space:nowrap}
+.track.fable .wall{display:block}
+.nogo{position:absolute;left:50%;right:0;top:0;bottom:0;z-index:2;pointer-events:none;display:none;border-radius:0 6px 6px 0;
+  background:repeating-linear-gradient(-45deg,var(--warn) 0 2px,transparent 2px 9px)}
+.track.atcap .nogo{display:block}
+.wall.hit{animation:hit .5s}
+@keyframes hit{50%{border-left-width:7px}}
+.hd{position:absolute;top:-4px;bottom:-4px;width:22px;margin-left:-11px;z-index:3;cursor:ew-resize;background:transparent;border:0;padding:0}
+.hd::before{content:"";position:absolute;left:9px;top:0;bottom:0;width:4px;background:var(--bg);border:1.5px solid var(--line);border-radius:3px}
+.hd:focus-visible{outline:none}.hd:focus-visible::before{outline:3px solid var(--sonnet);outline-offset:1px}
+.readout{position:absolute;top:calc(100% + 4px);transform:translateX(-50%);background:var(--fg);color:var(--bg);font:800 .85rem/1 var(--sans);padding:6px 8px;border-radius:6px;white-space:nowrap;pointer-events:none;z-index:4;display:none}
+.readout.on{display:block}
+.scale{display:flex;justify-content:space-between;font:700 .74rem/1 var(--mono);margin-top:7px}
+.keyrow .hint{flex-basis:100%;font-weight:600;font-size:.84rem}
+.keyrow{display:flex;flex-wrap:wrap;gap:4px 14px;margin:8px 0 0;font-weight:700;font-size:.9rem}
+.dot{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+.c-haiku{background:var(--haiku)}.c-sonnet{background:var(--sonnet)}.c-opus{background:var(--opus)}.c-fable{background:var(--fable)}
+.presets{margin-top:12px}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.note{font-size:.86rem;margin-top:8px}
+
+/* cards */
+.cards{display:grid;grid-template-columns:minmax(0,1fr);gap:22px}
+@media (min-width:860px){.cards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.card{border-top:3px solid var(--line);padding-top:12px}
+.hbar{display:grid;grid-template-columns:4.3em minmax(0,1fr) 3.4em;gap:6px;align-items:center;margin:6px 0;font-size:.88rem;font-weight:700}
+.hbar .b{height:16px;border-radius:2px}
+.hbar .est{display:block;font-size:.66rem;font-weight:700;line-height:1;color:var(--warn)}
+.hbar .v{text-align:right;font-variant-numeric:tabular-nums}
+.stack{display:flex;height:22px;border:1.5px solid var(--line);border-radius:4px;overflow:hidden;margin:3px 0 10px}
+.stack i{display:block;height:100%}
+.k-re{background:var(--fg)}
+.k-rest{background:repeating-linear-gradient(45deg,var(--fg) 0 1.5px,transparent 1.5px 6px)}
+.slab{font-size:.82rem;font-weight:700}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}
+.pair .big{font-size:1.9rem}
+input[type=range]{width:100%;accent-color:var(--fg)}
+input[type=number],input[type=time],select{font:inherit;font-weight:600;padding:6px 8px;border:1.5px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg)}
+input[type=number]{width:6em}
+
+/* feature panels */
+.result{border:2.5px solid var(--line);border-radius:10px;padding:14px;margin:12px 0}
+.result.warn{border-color:var(--warn)}
+.result .big{font-size:2.1rem}
+#ro-big{height:2.7rem;display:flex;align-items:center;white-space:nowrap}
+#ro-big.msg{font-size:1.15rem;white-space:normal;line-height:1.2}
+#ro-text{margin:6px 0 0;height:6em;overflow:hidden}
+#ro-svg{height:170px}
+.result.warn .big{color:var(--warn)}
+.form{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:6px}
+@media (min-width:700px){.form{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.form label,.form .lab{display:block;font-weight:700;font-size:.9rem;margin-bottom:4px}
+.inline{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+svg{display:block;width:100%;height:auto}
+svg text{font-family:var(--sans);fill:var(--fg);font-weight:700}
+.drop{border:2.5px dashed var(--line);border-radius:10px;padding:18px 14px;text-align:center;margin-top:10px}
+.drop.over{border-style:solid;background:var(--fg);color:var(--bg)}
+.drop .btn{margin:4px}
+.drop p{margin:6px 0}
+#logprog{font-weight:700;min-height:1.5em;margin-top:8px}
+.days{list-style:none;margin:0;padding:0}
+.days li{display:grid;grid-template-columns:7.5em minmax(0,1fr) 4.2em;gap:8px;align-items:center;margin:5px 0;font-size:.9rem;font-weight:700}
+.days .b{height:14px;background:var(--fg);border-radius:2px}
+.days .v{text-align:right;font-variant-numeric:tabular-nums}
+.msgs{font-size:.86rem;margin:8px 0 0;padding-left:18px}
+
+/* the working */
+details.working{margin-top:56px;border-top:3px solid var(--line);padding-top:10px}
+details.working>summary{font-size:1.3rem;font-weight:800;cursor:pointer}
+details.inner{margin:10px 0}
+details.inner>summary{cursor:pointer;font-weight:700}
+.wk h3{margin-top:26px}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th{font-weight:800;text-align:left;font-size:.8rem;padding:6px 8px;border-bottom:2px solid var(--line)}
+td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+td.n,th.n{text-align:right}
+td.n{white-space:nowrap;font-variant-numeric:tabular-nums}
+tr.bad td.verdict{color:var(--warn);font-weight:800}
+tr.ok td.verdict{font-weight:800}
+@media (max-width:620px){
+  table.stk,table.stk tbody,table.stk tr,table.stk td{display:block;width:100%}
+  table.stk thead{display:none}
+  table.stk tr{border:1.5px solid var(--line);border-radius:8px;margin-bottom:8px;padding:4px 8px}
+  table.stk td{border:0;display:flex;justify-content:space-between;gap:12px;padding:3px 0;text-align:right}
+  table.stk td::before{content:attr(data-l);font-weight:700;text-align:left}
+  table.stk td:first-child{font-weight:800;justify-content:flex-start}
+  table.stk td:first-child::before{content:none}
+}
+.formula{font:700 .95rem/1.5 var(--mono);border:2px solid var(--line);border-radius:8px;padding:10px 12px;overflow-x:auto}
+.warnbox{border-left:5px solid var(--warn);padding:6px 12px;margin:12px 0}
+.sl{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;align-items:baseline;margin:8px 0 0}
+.sl label{font-size:.92rem;font-weight:600}
+.sl output{font:700 .88rem var(--mono)}
+.sl input{grid-column:1/-1}
+footer{margin-top:40px;font-size:.86rem}
+@media (prefers-reduced-motion:reduce){.wall.hit{animation:none}}
+@media (min-width:700px){ h1{font-size:2rem} .plab{font-size:2.4rem} .pval{font-size:3.6rem} .big{font-size:3.2rem} .stats .big{font-size:1.9rem} }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>What your Claude week buys</h1>
+  <p class="lede">Claude's percent bar is your weekly limit, not a token count. Each model fills it at a different speed.</p>
+</header>
+
+<main>
+<div class="row">
+  <div class="pills" id="plan" role="radiogroup" aria-label="Plan"></div>
+  <div class="pills" id="mixpick" role="radiogroup" aria-label="Kind of work"></div>
+</div>
+
+<div class="hero" id="headline" aria-live="polite">
+  <div class="pct"><span class="plab">1% of your week =</span> <span class="pval" id="pval">$27</span></div>
+  <p class="psub">what that 1% would cost if you paid by the token, on this split of models. Not what you pay.</p>
+  <p class="verdict" id="verdict"></p>
+</div>
+
+<div class="week" id="week">
+  <div class="track" id="track" aria-label="Your week, split by model. Drag the dividers.">
+    <div class="nogo" id="nogo" aria-hidden="true"></div>
+    <div class="wall" id="wall"><span>Fable limit: half the week</span></div>
+    <div class="readout" id="readout"></div>
+  </div>
+  <div class="scale"><span>0%</span><span>half your week</span><span>100%</span></div>
+  <div class="keyrow" id="keyrow"></div>
+</div>
+<div class="pills presets" id="splitpresets" role="radiogroup" aria-label="Ready-made splits"></div>
+<p class="compare" id="compare"></p>
+<div class="stats" id="stats"></div>
+<div class="tools">
+  <button class="btn" type="button" id="copylink">Copy a link to this setup</button> <span class="small">plan, work and split</span>
+  <span class="small" id="copied" aria-live="polite"></span>
+</div>
+<p class="note">Dollars are pay-as-you-go prices: what the same work would cost bought by the token from Anthropic's API. A yardstick, not money saved.</p>
+
+<details class="inner" id="exactbox"><summary>Set exact shares</summary><div id="splitsliders"></div></details>
+
+<section id="why">
+  <p class="kicker">Why</p>
+  <div class="cards">
+    <div class="card">
+      <h3 id="w1head">Opus is worth most per percent</h3>
+      <div class="slab">How much more work 1% of your week gets through than on Opus</div>
+      <div id="w1work"></div>
+      <div class="slab" style="margin-top:10px">What 1% of your week is worth at pay-as-you-go prices</div>
+      <div id="w1usd"></div>
+      <p class="small" id="w1why"></p>
+    </div>
+    <div class="card">
+      <h3 id="w2head"></h3>
+      <div class="slab">Your tokens</div>
+      <div class="stack" id="w2tok"></div>
+      <div class="slab">Your limit</div>
+      <div class="stack" id="w2lim"></div>
+      <p class="small"><span class="dot k-re"></span>Re-reading the conversation &nbsp; <span class="dot k-rest" style="border:1px solid var(--line)"></span>The rest</p>
+      <p class="small" id="w2why"></p>
+    </div>
+    <div class="card">
+      <h3>A restart costs 50 re-reads</h3>
+      <div class="pair">
+        <div><div class="big" id="w3read"></div><div class="slab">each message re-reads it</div></div>
+        <div><div class="big" id="w3restart" style="color:var(--warn)"></div><div class="slab">coming back after a pause</div></div>
+      </div>
+      <label class="slab" for="ctx">Conversation size: <span id="ctxlabel"></span></label>
+      <input type="range" id="ctx" min="0" max="100" step="1" value="57">
+      <p class="small" id="w3why"></p>
+    </div>
+  </div>
+</section>
+
+<section id="runout">
+  <p class="kicker">Will I run out?</p>
+  <div class="result" id="ro-result">
+    <div class="big" id="ro-big">Enter your percent</div>
+    <p id="ro-text">Type the percent your app shows and when it resets.</p>
+    <svg id="ro-svg" role="img" aria-label="Your week so far and where your pace takes it" style="margin-top:10px"></svg>
+  </div>
+  <div class="form">
+    <div><label for="ro-now">Percent used now</label><input type="number" id="ro-now" min="0" max="100" step="1" inputmode="decimal" placeholder="e.g. 40"></div>
+    <div><span class="lab" id="ro-rlab">Resets</span>
+      <div class="pills" id="ro-mode" role="radiogroup" aria-labelledby="ro-rlab" style="margin-bottom:6px"></div>
+      <div class="inline" id="ro-on"><select id="ro-day" aria-label="Day it resets"></select><input type="time" id="ro-time" aria-label="Time it resets"></div>
+      <div class="inline" id="ro-in" hidden>in <input type="number" id="ro-days" min="0" max="7" step="1" placeholder="4" aria-label="Days"> days <input type="number" id="ro-hours" min="0" max="23" step="1" placeholder="0" aria-label="Hours"> hours</div>
+    </div>
+    <div><label for="ro-ago">Percent an hour ago (optional)</label><input type="number" id="ro-ago" min="0" max="100" step="1" inputmode="decimal" placeholder="e.g. 35"></div>
+  </div>
+</section>
+
+<section id="logs">
+  <p class="kicker">Use your own logs</p>
+  <div class="result" id="lg-result" hidden>
+    <div class="big" id="lg-big"></div>
+    <p id="lg-text" style="margin:6px 0 10px"></p>
+    <div class="slab" id="lg-modelhead">Your limit, by model</div>
+    <div class="track" id="lg-bar" style="height:40px;cursor:default;margin:4px 0 4px"></div>
+    <div class="keyrow" id="lg-key" style="margin-bottom:14px"></div>
+    <div class="slab" id="lg-kindhead"></div>
+    <div class="slab" style="font-weight:600">Tokens</div><div class="stack" id="lg-tok"></div>
+    <div class="slab" style="font-weight:600">Limit</div><div class="stack" id="lg-lim"></div>
+    <div class="slab" style="margin-top:12px" id="lg-dayhead">Busiest days, as a share of one week</div>
+    <ul class="days" id="lg-days"></ul>
+    <div class="tools"><button class="btn solid" type="button" id="lg-use">Put this split in the bar above</button></div>
+    <ul class="msgs" id="lg-msgs"></ul>
+  </div>
+  <p class="small" style="margin-top:8px">Read in this browser. Nothing is uploaded: the page makes no network requests.</p>
+  <div class="drop" id="drop">
+    <p><b>Drop Claude Code transcripts here</b> (the <code>.jsonl</code> files in <code>~/.claude/projects</code>)</p>
+    <input type="file" id="lg-files" multiple accept=".jsonl" hidden>
+    <input type="file" id="lg-dir" webkitdirectory multiple hidden>
+    <button class="btn" type="button" id="lg-pickf">Choose files</button>
+    <button class="btn" type="button" id="lg-pickd">Choose a folder</button>
+    <button class="btn" type="button" id="lg-sample">Try with sample data</button>
+  </div>
+  <p id="logprog" aria-live="polite"></p>
+</section>
+
+<details class="working" id="working">
+<summary>Show the working</summary>
+<div class="wk">
+  <div class="warnbox"><b>Anthropic publishes none of this.</b> It is a formula measured from outside by three independent sources, and it can change any time. Real accounts have been seen getting from about 7M to 11M units per 1% of the week, against the 11.3M published.</div>
+
+  <h3>The formula</h3>
+  <p>Claude counts each request in &ldquo;units&rdquo;. Your weekly limit is a fixed number of them; the percent bar is the share used.</p>
+  <div class="formula">units = model weight &times; (input + 1.25 &times; cache write + 5 &times; output + 0.025 &times; cache read)</div>
+  <p class="small" style="margin-top:8px"><b>Input</b>: your new words and files. <b>Output</b>: Claude's reply. <b>Cache read</b>: re-reading the conversation so far, from a saved copy. <b>Cache write</b>: saving the conversation so it can be re-read. <b>Model weight</b>: how fast a model uses the limit (Haiku 1, Sonnet 5.5 1.5, Opus 5.5 2.2, Fable 5.2 7.9). Ultra ($200) gets about 11.3M units per 1% of the week; Max ($100) half that; Pro ($20) a tenth. Fable can use at most half the week on any plan.</p>
+
+  <h3>Your setup, model by model</h3>
+  <table class="stk" id="splittable">
+    <thead><tr><th>Model</th><th class="n">Share of week</th><th class="n">Tokens / week</th><th class="n">Pay-as-you-go / week</th><th class="n">Per month</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <h3>What 1% of your week buys</h3>
+  <table id="pcttable">
+    <thead><tr><th>Model</th><th class="n">Tokens</th><th class="n">Pay-as-you-go value</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <p class="small" id="hour" style="margin-top:8px"></p>
+
+  <h3>Where the limit goes, by kind of token</h3>
+  <table id="kindtable"><thead><tr><th>Kind</th><th class="n">Share of tokens</th><th class="n">Share of limit</th></tr></thead><tbody></tbody></table>
+
+  <h3>Fine-tune</h3>
+  <div class="ctl"><b>Your own mix of token kinds</b> (moving one makes the kind of work &ldquo;Custom&rdquo;)<div id="mixsliders"></div><div class="small" id="mixtotal"></div></div>
+  <p style="margin-top:14px"><b>How long the saved copy lasts</b> (changes dollars only, not the limit)</p>
+  <div class="pills" id="ttl" role="radiogroup" aria-label="Cache write lifetime"></div>
+  <p style="margin-top:14px"><label for="upp"><b>Million units per 1% of the week on Ultra</b></label><br>
+    <input type="number" id="upp" min="3" max="20" step="0.1" value="11.3" inputmode="decimal">
+    <button class="btn" id="uppreset" type="button">Reset to 11.3</button></p>
+
+  <h3>Checked against SemiAnalysis: Opus and Fable match</h3>
+  <p class="small">Fixed settings whatever the controls say: Ultra, the whole week on one model (Fable at its half-week cap), 5-minute saves, 11.3M units per 1%. A month is a week &times; 30.44 / 7.</p>
+  <table class="stk" id="checktable">
+    <thead><tr><th>Case</th><th class="n">SemiAnalysis</th><th class="n">This formula</th><th class="n">Gap</th><th>Verdict</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <div class="warnbox" id="sonnetnote"></div>
+
+  <h3>Prices used</h3>
+  <table class="stk" id="pricetable">
+    <thead><tr><th>API list price, $ per million tokens</th><th class="n">Input</th><th class="n">Output</th><th class="n">Cache read</th><th class="n">Write 5 min</th><th class="n">Write 1 hour</th></tr></thead>
+    <tbody></tbody>
+  </table>
+  <p class="small" style="margin-top:8px">Token mixes (share of tokens): coding agent 0.4% input, 96.6% cache read, 2.6% cache write, 0.3% output; chat 2%, 75%, 13%, 10%. The $20 Pro price is the usual public price. Figures as of 6 December 2026.</p>
+
+  <h3>Sources</h3>
+  <ul>
+    <li>tksfjt1024, Zenn, 1 Oct 2026 (the token and model weights): <a href="https://zenn.dev/tksfjt1024/articles/25c0ab111c277c">zenn.dev/tksfjt1024/articles/25c0ab111c277c</a></li>
+    <li>iRonin, 28 Nov 2026: <a href="https://www.ironin.it/blog/claude-usage-limit-token-costs.html">ironin.it/blog/claude-usage-limit-token-costs.html</a></li>
+    <li>SemiAnalysis, 5 Oct 2026: <a href="https://newsletter.semianalysis.com/p/anthropic-subscriptions-offer-5x">newsletter.semianalysis.com/p/anthropic-subscriptions-offer-5x</a></li>
+  </ul>
+</div>
+</details>
+</main>
+
+<footer>No trackers, no network requests, nothing stored. Everything is calculated in this page.</footer>
+</div>
+
+<script>
+/* CORE START (pure functions: no page access; the test scripts run this block on its own) */
+const TYPES = ['in','cr','cw','out'];
+const FORMULA = { in:1, cw:1.25, out:5, cr:0.025 };
+const MODELS = [
+  { id:'haiku',  name:'Haiku 5.5',  short:'Haiku',  w:1,   p:{ in:0.10, out:0.50, cr:0.01, cw5:0.125, cw1:0.20 } },
+  { id:'sonnet', name:'Sonnet 5.5', short:'Sonnet', w:1.5, p:{ in:2,    out:10,   cr:0.10, cw5:2.5,   cw1:4 } },
+  { id:'opus',   name:'Opus 5.5',   short:'Opus',   w:2.2, p:{ in:4,    out:20,   cr:0.20, cw5:5,     cw1:8 } },
+  { id:'fable',  name:'Fable 5.2',  short:'Fable',  w:7.9, p:{ in:8,    out:40,   cr:0.20, cw5:10,    cw1:16 } }
+];
+const PLANS = {
+  pro:   { name:'Pro',   price:20,  mult:1 },
+  max:   { name:'Max',   price:100, mult:5 },
+  ultra: { name:'Ultra', price:200, mult:10 }
+};
+const MIXES = {
+  agentic: { name:'Coding agent', in:0.4, cr:96.6, cw:2.6, out:0.3 },
+  chat:    { name:'Chat',         in:2,   cr:75,   cw:13,  out:10 }
+};
+const UPP_ULTRA = 11.3;           // million meter units per 1% of the week on Ultra (published)
+const WEEKS_PER_MONTH = 30.44 / 7;
+const FABLE_CAP = 50;             // Fable may use at most this % of the weekly limit
+
+function modelById(id){ return MODELS.find(m => m.id === id); }
+
+function normMix(m){
+  let s = 0;
+  TYPES.forEach(k => { if (!(m[k] >= 0)) throw new Error('bad mix value for ' + k); s += m[k]; });
+  if (!(s > 0)) throw new Error('empty mix');
+  const o = {}; TYPES.forEach(k => { o[k] = m[k] / s; });
+  return o;
+}
+// meter units used by one token of this mix on a weight-1 model
+function meterPerToken(mix, f){
+  const n = normMix(mix); f = f || FORMULA;
+  return TYPES.reduce((a,k) => a + n[k] * f[k], 0);
+}
+// API list price, dollars per million tokens of this mix
+function listPricePerMTok(mix, model, ttl){
+  const n = normMix(mix), p = model.p;
+  return n.in*p.in + n.cr*p.cr + n.cw*(ttl === '1h' ? p.cw1 : p.cw5) + n.out*p.out;
+}
+// weekly pool in millions of meter units
+function poolUnitsM(plan, upp){ return (upp == null ? UPP_ULTRA : upp) * 100 * PLANS[plan].mult / 10; }
+
+function modelRow(inp, model, sharePct){
+  const f = Object.assign({}, FORMULA, inp.formula || {});
+  const unitsM = poolUnitsM(inp.plan, inp.upp) * sharePct / 100;
+  const tokensM = unitsM / (model.w * meterPerToken(inp.mix, f));
+  const ppm = listPricePerMTok(inp.mix, model, inp.ttl);
+  const valueWeek = tokensM * ppm;
+  return { id:model.id, name:model.name, short:model.short, w:model.w, share:sharePct, unitsM, tokensM, ppm,
+           valueWeek, valueMonth: valueWeek * WEEKS_PER_MONTH };
+}
+
+// inp = { plan, mix:{in,cr,cw,out}, split:{haiku,sonnet,opus,fable} (percent), ttl:'5m'|'1h', upp, formula? }
+function compute(inp){
+  const f = Object.assign({}, FORMULA, inp.formula || {});
+  const price = PLANS[inp.plan].price;
+  const rows = MODELS.map(m => modelRow(inp, m, inp.split[m.id] || 0));
+  const total = rows.reduce((a,r) => ({ tokensM:a.tokensM+r.tokensM, valueWeek:a.valueWeek+r.valueWeek, valueMonth:a.valueMonth+r.valueMonth }),
+                            { tokensM:0, valueWeek:0, valueMonth:0 });
+  total.multiple = total.valueMonth / price;
+  const onePct = MODELS.map(m => modelRow(inp, m, 1));
+  const allIn = MODELS.map(m => {
+    const r = modelRow(inp, m, m.id === 'fable' ? FABLE_CAP : 100);
+    r.multiple = r.valueMonth / price; return r;
+  });
+  const n = normMix(inp.mix), mpt = meterPerToken(inp.mix, f);
+  const meterShare = {};
+  TYPES.forEach(k => { meterShare[k] = { tokens:n[k], meter:n[k] * f[k] / mpt }; });
+  const w = id => modelById(id).w;
+  // work against an all-Opus week on the same plan and mix (work = tokens of this mix read and written)
+  const opusWeekTokensM = modelRow(inp, modelById('opus'), 100).tokensM;
+  return { price, poolM:poolUnitsM(inp.plan, inp.upp), rows, total, onePct, allIn, meterShare, mpt,
+           vsOpus: total.tokensM / opusWeekTokensM,
+           hour:{ fableVsOpus:w('fable')/w('opus'), opusVsSonnet:w('opus')/w('sonnet'), fableVsSonnet:w('fable')/w('sonnet') } };
+}
+
+// The SemiAnalysis figures as quoted, against this formula (Ultra, 5-minute writes, published pool).
+const SEMI = [
+  { label:'Opus 5.5, coding agent', model:'opus',   mix:'agentic', share:100,       sa:11726 },
+  { label:'Opus 5.5, chat',           model:'opus',   mix:'chat',    share:100,       sa:9200 },
+  { label:'Fable 5.2 at its half-week cap (same on both mixes)', model:'fable', mix:'agentic', share:FABLE_CAP, sa:2485 },
+  { label:'Sonnet 5.5, coding agent', model:'sonnet', mix:'agentic', share:100,     sa:12529, open:true },
+  { label:'Sonnet 5.5, chat',           model:'sonnet', mix:'chat',    share:100,     sa:7009,  open:true }
+];
+function semiCheck(formula){
+  return SEMI.map(c => {
+    const inp = { plan:'ultra', mix:MIXES[c.mix], ttl:'5m', upp:UPP_ULTRA, formula:formula, split:{} };
+    const r = modelRow(inp, modelById(c.model), c.share);
+    const gap = (r.valueMonth - c.sa) / c.sa;
+    // the Sonnet weight that would reproduce their figure, all else equal (value is proportional to 1/weight)
+    const wNeeded = modelById(c.model).w * r.valueMonth / c.sa;
+    return Object.assign({}, c, { formula:r.valueMonth, gap, match:Math.abs(gap) <= 0.01, wNeeded });
+  });
+}
+
+// ---- sliders: integer ticks that always add up to the total; some may be capped ----
+function roundToTotal(vals, total, caps){
+  caps = caps || vals.map(() => total);
+  const fl = vals.map((v,i) => Math.min(Math.floor(v + 1e-9), caps[i]));
+  let left = total - fl.reduce((a,b) => a + b, 0);
+  const order = vals.map((v,i) => i).sort((a,b) => (vals[b]-fl[b]) - (vals[a]-fl[a]));
+  for (let pass = 0; left > 0 && pass < 1000; pass++){
+    let moved = false;
+    for (const i of order){ if (left > 0 && fl[i] < caps[i]){ fl[i]++; left--; moved = true; } }
+    if (!moved) break;
+  }
+  return fl;
+}
+// Move slider i to v; the others give up or take the difference in proportion, respecting caps.
+function rebalance(vals, i, v, caps, total){
+  caps = caps || vals.map(() => total);
+  const othersCap = caps.reduce((a,c,k) => k === i ? a : a + c, 0);
+  v = Math.max(Math.max(0, total - othersCap), Math.min(caps[i], total, Math.round(v)));
+  let remaining = total - v;
+  const out = vals.slice(); out[i] = v;
+  let free = vals.map((_,k) => k).filter(k => k !== i);
+  const real = {};
+  while (free.length){
+    const sumW = free.reduce((a,k) => a + vals[k], 0);
+    const prop = k => sumW > 0 ? remaining * vals[k] / sumW : remaining / free.length;
+    const over = free.filter(k => prop(k) > caps[k]);
+    if (!over.length){ free.forEach(k => { real[k] = prop(k); }); break; }
+    over.forEach(k => { real[k] = caps[k]; remaining -= caps[k]; });
+    free = free.filter(k => !over.includes(k));
+  }
+  const idx = Object.keys(real).map(Number);
+  const rounded = roundToTotal(idx.map(k => real[k]), total - v, idx.map(k => caps[k]));
+  idx.forEach((k,j) => { out[k] = rounded[j]; });
+  return out;
+}
+
+// ---- the week bar: Fable | Opus | Sonnet | Haiku from left to right; three dividers ----
+// split is in MODELS order [haiku, sonnet, opus, fable]
+function splitToBounds(s){ return [s[3], s[3] + s[2], s[3] + s[2] + s[1]]; }
+function boundsToSplit(b){ return [100 - b[2], b[2] - b[1], b[1] - b[0], b[0]]; }
+// move divider i to p (percent), held between its neighbours; the first divider cannot pass Fable's cap
+function moveDivider(split, i, p){
+  const b = splitToBounds(split);
+  const lo = i === 0 ? 0 : b[i-1];
+  let hi = i === 2 ? 100 : b[i+1];
+  if (i === 0) hi = Math.min(hi, FABLE_CAP);
+  b[i] = Math.max(lo, Math.min(hi, Math.round(p)));
+  return boundsToSplit(b);
+}
+
+// ---- number formatting ----
+function fmtTok(m){            // m = millions of tokens
+  if (m >= 1000) return (m/1000).toFixed(m >= 10000 ? 1 : 2) + 'B';
+  if (m >= 100)  return Math.round(m) + 'M';
+  if (m >= 1)    return m.toFixed(1) + 'M';
+  return Math.round(m * 1000) + 'K';
+}
+function fmtUSD(x){
+  if (x >= 10000) return '$' + (x/1000).toFixed(1) + 'K';
+  if (x >= 1000)  return '$' + (x/1000).toFixed(2) + 'K';
+  if (x >= 100)   return '$' + Math.round(x);
+  if (x >= 1)     return '$' + x.toFixed(2);
+  return '$' + x.toFixed(3);
+}
+function fmtUSDfull(x){ return '$' + Math.round(x).toLocaleString('en-US'); }
+function fmtPct(x, d){ return (x * 100).toFixed(d == null ? 0 : d) + '%'; }
+// plain money for sentences: three significant figures, with commas
+function fmtMoney(x){
+  if (!(x > 0)) return '$0';
+  if (x >= 10000) return '$' + (Math.round(x / 100) * 100).toLocaleString('en-US');
+  if (x >= 1000)  return '$' + (Math.round(x / 10) * 10).toLocaleString('en-US');
+  if (x >= 10)    return '$' + Math.round(x);
+  return '$' + x.toFixed(2);
+}
+function fmtTimes(x){ return x >= 10 ? String(Math.round(x)) : x.toFixed(1); }
+function fmtSmallPct(x){ return x >= 10 ? x.toFixed(0) + '%' : x >= 1 ? x.toFixed(1) + '%' : x >= 0.1 ? x.toFixed(2) + '%' : x >= 0.001 ? x.toFixed(3) + '%' : x.toFixed(4) + '%'; }
+
+// ---- A. Will I run out? ----
+// Hours from `now` (a Date) until the next `weekday` (0 = Sunday) at hh:mm local time, strictly in the future.
+function hoursUntil(weekday, hh, mm, now){
+  const t = new Date(now.getTime());
+  t.setHours(hh, mm, 0, 0);
+  t.setDate(t.getDate() + ((weekday - t.getDay() + 7) % 7));
+  if (t.getTime() <= now.getTime()) t.setDate(t.getDate() + 7);
+  return (t.getTime() - now.getTime()) / 36e5;
+}
+// used: percent now; hoursToReset; ago: percent an hour ago (optional). Returns the projection, or {error}.
+function runOut(o){
+  const used = +o.used, R = +o.hoursToReset;
+  if (!(used >= 0 && used <= 100)) return { error:'used' };
+  if (!(R > 0 && R <= 168)) return { error:'reset' };
+  const out = { used, hoursToReset:R, elapsedH:168 - R, left:100 - used };
+  if (used >= 100) return Object.assign(out, { full:true });
+  out.perDayAllowed = out.left / (R / 24);
+  if (o.ago != null && o.ago !== '' && isFinite(+o.ago)) {
+    out.mode = 'hour';
+    out.rate = used - (+o.ago);                       // percent per hour of work like the last hour
+    if (!(out.rate > 0)) return Object.assign(out, { idle:true, runsOut:false });
+    out.hoursPerDay = out.perDayAllowed / out.rate;
+  } else {
+    out.mode = 'week';
+    if (out.elapsedH < 1) return Object.assign(out, { tooEarly:true });
+    out.rate = used / out.elapsedH;                   // average percent per clock hour since the week began
+    out.atReset = used + out.rate * R;
+    if (!(out.rate > 0)) return Object.assign(out, { idle:true, runsOut:false, atReset:used });
+  }
+  out.perDayNow = out.rate * 24;
+  out.hoursToEmpty = out.left / out.rate;
+  out.runsOut = out.hoursToEmpty < R;
+  out.earlyBy = out.runsOut ? R - out.hoursToEmpty : 0;
+  out.slowBy = out.runsOut ? 1 - out.perDayAllowed / out.perDayNow : 0;
+  return out;
+}
+
+// ---- C. A link that remembers the setup: plan, kind of work and model split only ----
+// state = { plan, mixKey:'agentic'|'chat'|'custom', mixTicks:[in,cr,cw,out] (sum 1000), split:[haiku,sonnet,opus,fable] (sum 100) }
+function encodeHash(s){
+  const work = s.mixKey === 'custom' ? s.mixTicks.join('.') : s.mixKey;
+  return 'plan=' + s.plan + '&work=' + work + '&split=' + s.split.join('.');
+}
+function decodeHash(h){
+  const out = {};
+  String(h || '').replace(/^#/, '').split('&').forEach(kv => {
+    const i = kv.indexOf('='); if (i < 1) return;
+    const k = kv.slice(0, i), v = decodeURIComponent(kv.slice(i + 1));
+    const ints = t => /^\d+(\.\d+){3}$/.test(t) ? t.split('.').map(Number) : null;
+    if (k === 'plan' && Object.prototype.hasOwnProperty.call(PLANS, v)) out.plan = v;
+    if (k === 'work') {
+      if (v === 'agentic' || v === 'chat') out.mixKey = v;
+      else { const t = ints(v); if (t && t.reduce((a,b) => a + b, 0) === 1000) { out.mixKey = 'custom'; out.mixTicks = t; } }
+    }
+    if (k === 'split') { const t = ints(v); if (t && t.reduce((a,b) => a + b, 0) === 100 && t[3] <= FABLE_CAP) out.split = t; }
+  });
+  return out;
+}
+
+// ---- B. Read Claude Code transcripts ----
+// Weights by model-id prefix, longest match wins (the same table as meter.py); the family picks colour and price.
+const LOG_WEIGHTS = { 'claude-haiku-4-5':1, 'claude-haiku-5-5':1, 'claude-sonnet-5':1.5, 'claude-sonnet-5-5':1.5,
+  'claude-opus-5':2.75, 'claude-opus-5-5':2.2, 'claude-fable-5-1':10, 'claude-fable-5-2':7.9 };
+const FAMILY_WEIGHT = { haiku:1, sonnet:1.5, opus:2.2, fable:7.9 };
+function logModel(model){
+  const m = String(model || '').toLowerCase();
+  const fam = ['haiku','sonnet','opus','fable'].find(f => m.indexOf(f) >= 0);
+  if (!fam) return null;
+  let best = '';
+  Object.keys(LOG_WEIGHTS).forEach(k => { if (m.indexOf(k) === 0 && k.length > best.length) best = k; });
+  return { fam, w: best ? LOG_WEIGHTS[best] : FAMILY_WEIGHT[fam], estimated: !best };
+}
+function newLog(){ return { calls:new Map(), lines:0, dupLines:0, transcriptLines:0, skipped:{}, estimated:{} }; }
+function localDay(iso){
+  const d = new Date(iso); if (isNaN(d)) return null;
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+// Feed one line. Returns 'call', 'dup', 'transcript' (a transcript line with no usage) or 'other'.
+function absorbLine(acc, line){
+  acc.lines++;
+  const hasUsage = line.indexOf('"usage"') >= 0 && line.indexOf('"assistant"') >= 0;
+  const looks = line.indexOf('"sessionId"') >= 0 || line.indexOf('"leafUuid"') >= 0;
+  if (!hasUsage) { if (looks) { acc.transcriptLines++; return 'transcript'; } return 'other'; }
+  let rec; try { rec = JSON.parse(line); } catch (e) { return looks ? 'transcript' : 'other'; }
+  const msg = rec && rec.message;
+  if (!rec || rec.type !== 'assistant' || !msg || typeof msg.usage !== 'object' || !msg.usage || !rec.timestamp) return looks ? 'transcript' : 'other';
+  acc.transcriptLines++;
+  const model = String(msg.model || 'unknown');
+  if (model.charAt(0) === '<') return 'transcript';
+  const lm = logModel(model);
+  const u = msg.usage, num = x => (typeof x === 'number' && x > 0 ? x : 0);
+  const cw = num(u.cache_creation_input_tokens);
+  const cc = u.cache_creation || {};
+  let cw1 = num(cc.ephemeral_1h_input_tokens); if (cw1 > cw) cw1 = cw;
+  const c = { model, fam: lm && lm.fam, w: lm && lm.w, day: localDay(rec.timestamp),
+              in: num(u.input_tokens), cw, cw1, cr: num(u.cache_read_input_tokens), out: num(u.output_tokens) };
+  if (!lm) { acc.skipped[model] = (acc.skipped[model] || 0) + c.in + c.cw + c.cr + c.out; return 'transcript'; }
+  if (lm.estimated) acc.estimated[model] = true;
+  // Each call once: Claude Code writes a line per content block, each carrying the call's usage.
+  const key = (msg.id || rec.requestId) ? (msg.id || '') + '|' + (rec.requestId || '') : 'u|' + (rec.uuid || acc.lines);
+  const prev = acc.calls.get(key);
+  if (prev) { acc.dupLines++; if (c.out > prev.out) acc.calls.set(key, c); return 'dup'; }
+  acc.calls.set(key, c);
+  return 'call';
+}
+// Totals for a plan: share of limit by model and by kind, value at list prices, busiest days.
+function summariseLog(acc, plan, upp){
+  const unitsPerPct = poolUnitsM(plan, upp) * 1e6 / 100;
+  const fams = {}; MODELS.forEach(m => fams[m.id] = { units:0, tokens:0, value:0 });
+  const kinds = {}; TYPES.forEach(k => kinds[k] = { tokens:0, units:0 });
+  const days = {};
+  let units = 0, tokens = 0, value = 0;
+  acc.calls.forEach(c => {
+    const p = modelById(c.fam).p;
+    const ku = { in:c.in * FORMULA.in, cw:c.cw * FORMULA.cw, cr:c.cr * FORMULA.cr, out:c.out * FORMULA.out };
+    let cu = 0;
+    TYPES.forEach(k => { const u = ku[k] * c.w; kinds[k].units += u; kinds[k].tokens += c[k]; cu += u; });
+    const v = (c.in * p.in + c.cr * p.cr + (c.cw - c.cw1) * p.cw5 + c.cw1 * p.cw1 + c.out * p.out) / 1e6;
+    const t = c.in + c.cw + c.cr + c.out;
+    fams[c.fam].units += cu; fams[c.fam].tokens += t; fams[c.fam].value += v;
+    units += cu; tokens += t; value += v;
+    if (c.day) days[c.day] = (days[c.day] || 0) + cu;
+  });
+  const dayList = Object.keys(days).sort().map(d => ({ day:d, units:days[d], pctOfWeek:days[d] / unitsPerPct }));
+  const busiest = dayList.slice().sort((a,b) => b.units - a.units).slice(0, 5);
+  const split = MODELS.map(m => units > 0 ? fams[m.id].units / units * 100 : 0);
+  return { calls:acc.calls.size, dupLines:acc.dupLines, units, tokens, value, unitsPerPct,
+           pctOfWeek: units / unitsPerPct, valuePerPct: units > 0 ? value / units * unitsPerPct : 0,
+           fams, kinds, split, days:dayList, busiest,
+           first: dayList.length ? dayList[0].day : null, last: dayList.length ? dayList[dayList.length - 1].day : null };
+}
+
+// ---- Sample data: a small synthetic week, two sessions and one stray file ----
+// [day 0-6, model family, input, cache write, cache read, output]; made up, not anyone's usage.
+function sampleCalls(){
+  let seed = 20261123;
+  const rnd = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
+  const perDay = [80, 120, 60, 140, 110, 30, 60], out = [];
+  perDay.forEach((n, day) => {
+    for (let i = 0; i < n; i++) {
+      const r = rnd();
+      const fam = r < 0.06 ? 'haiku' : r < 0.3 ? 'sonnet' : r < 0.95 ? 'opus' : 'fable';
+      out.push({ day, i, fam, in: 20 + Math.floor(rnd() * 300), cw: 1000 + Math.floor(rnd() * 5000),
+                 cr: 60000 + Math.floor(rnd() * 300000), out: 150 + Math.floor(rnd() * 1500) });
+    }
+  });
+  return out;
+}
+const SAMPLE_MODEL = { haiku:'claude-haiku-5-5', sonnet:'claude-sonnet-5-5', opus:'claude-opus-5-5', fable:'claude-fable-5-2' };
+function sampleFiles(){
+  const calls = sampleCalls();
+  const line = (c, outTok, n) => JSON.stringify({ type:'assistant', sessionId:'sample-' + (c.day < 4 ? 'a' : 'b'), uuid:'u' + c.day + '-' + c.i + '-' + n,
+    timestamp: new Date(Date.UTC(2026, 10, 23 + c.day, 9 + (c.i % 8), (c.i * 7) % 60)).toISOString(), requestId:'req_' + c.day + '_' + c.i,
+    message:{ id:'msg_' + c.day + '_' + c.i, model:SAMPLE_MODEL[c.fam], role:'assistant',
+      usage:{ input_tokens:c.in, cache_creation_input_tokens:c.cw, cache_read_input_tokens:c.cr, output_tokens:outTok } } });
+  const user = (c) => JSON.stringify({ type:'user', sessionId:'sample', uuid:'q' + c.day + '-' + c.i, timestamp:'2026-11-23T09:00:00Z', message:{ role:'user', content:'(sample)' } });
+  const a = [], b = [];
+  calls.forEach(c => {
+    const f = c.day < 4 ? a : b;
+    f.push(user(c));
+    f.push(line(c, Math.floor(c.out / 3), 1));   // a first content block carries a partial output count
+    f.push(line(c, c.out, 2));                    // the last block carries the call's full usage
+  });
+  const lastA = calls.filter(c => c.day < 4).pop();
+  b.unshift(line(lastA, lastA.out, 3));          // a resumed session copies the previous call: same call, counted once
+  return [ { name:'sample-session-a.jsonl', text:a.join('\n') + '\n' },
+           { name:'sample-session-b.jsonl', text:b.join('\n') + '\n' },
+           { name:'notes.jsonl', text:'{"note":"not a transcript"}\n{"todo":"ignore me"}\n' } ];
+}
+/* CORE END */
+</script>
+
+<script>
+/* PAGE: controls and rendering */
+const $ = id => document.getElementById(id);
+const state = { plan:'ultra', mixKey:'agentic', mixTicks:null, split:[0,0,100,0], ttl:'5m', upp:UPP_ULTRA };
+const BAR_ORDER = [3, 2, 1, 0];   // MODELS indexes, left to right: Fable, Opus, Sonnet, Haiku
+const KIND = { in:'Your new words and files (input)', cr:'Re-reading the conversation so far (cache read)', cw:'Saving the conversation to re-read (cache write)', out:"Claude's replies (output)" };
+const MIXDEFS = [ { k:'in', label:'Input' }, { k:'cr', label:'Cache read (re-reading)' }, { k:'cw', label:'Cache write (saving)' }, { k:'out', label:'Output' } ];
+const SPLITS = [
+  { label:'All Opus',   v:[0,0,100,0] },
+  { label:'All Sonnet', v:[0,100,0,0] },
+  { label:'Half Fable', v:[0,0,50,50] },
+  { label:'Sonnet + Haiku', v:[30,70,0,0] }
+];
+
+function exactMix(){
+  if (state.mixKey === 'custom') { const o = {}; TYPES.forEach((k,i) => o[k] = state.mixTicks[i] / 10); return o; }
+  return MIXES[state.mixKey];
+}
+function mixToTicks(m){ const n = normMix(m); return roundToTotal(TYPES.map(k => n[k] * 1000), 1000); }
+function currentInput(){
+  const split = {}; MODELS.forEach((m,i) => split[m.id] = state.split[i]);
+  return { plan:state.plan, mix:exactMix(), split, ttl:state.ttl, upp:state.upp };
+}
+
+function pills(host, name, items, current, onPick){
+  host.innerHTML = '';
+  items.forEach(it => {
+    const l = document.createElement('label'); l.className = 'pill';
+    const i = document.createElement('input'); i.type = 'radio'; i.name = name; i.value = it.v; i.checked = it.v === current;
+    i.addEventListener('change', () => onPick(it.v));
+    const s = document.createElement('span'); s.textContent = it.label;
+    l.append(i, s); host.append(l);
+  });
+}
+function sliderRow(host, id, label, max, onInput){
+  const d = document.createElement('div'); d.className = 'sl';
+  d.innerHTML = '<label for="'+id+'"></label><output for="'+id+'"></output><input type="range" id="'+id+'" min="0" max="'+max+'" step="1">';
+  d.querySelector('label').textContent = label;
+  d.querySelector('input').addEventListener('input', e => onInput(+e.target.value));
+  host.append(d);
+}
+
+/* ---- the week bar ---- */
+const track = $('track');
+const segs = {}, handles = [];
+function buildBar(){
+  BAR_ORDER.forEach(mi => { const d = document.createElement('div'); d.className = 'seg'; d.dataset.m = MODELS[mi].id; segs[MODELS[mi].id] = d; track.insertBefore(d, $('wall')); });
+  const names = [['Fable','Opus'], ['Opus','Sonnet'], ['Sonnet','Haiku']];
+  names.forEach((nm, i) => {
+    const h = document.createElement('div'); h.className = 'hd'; h.tabIndex = 0; h.setAttribute('role', 'slider');
+    h.setAttribute('aria-label', 'Divider between ' + nm[0] + ' and ' + nm[1]);
+    h.setAttribute('aria-valuemin', '0'); h.setAttribute('aria-valuemax', '100');
+    h.addEventListener('keydown', e => {
+      const b = splitToBounds(state.split)[i];
+      const step = { ArrowLeft:-1, ArrowDown:-1, ArrowRight:1, ArrowUp:1, PageDown:-10, PageUp:10 }[e.key];
+      let to = null;
+      if (step != null) to = b + step; else if (e.key === 'Home') to = 0; else if (e.key === 'End') to = 100;
+      if (to == null) return;
+      e.preventDefault(); setDivider(i, to);
+    });
+    handles.push(h); track.append(h);
+  });
+}
+function setDivider(i, p){
+  const before = state.split.join();
+  const want = Math.round(p);
+  state.split = moveDivider(state.split, i, p);
+  if (i === 0 && want > FABLE_CAP && state.split[3] === FABLE_CAP) bumpWall();
+  if (state.split.join() !== before) render();
+  return state.split;
+}
+function bumpWall(){ const w = $('wall'); w.classList.remove('hit'); void w.offsetWidth; w.classList.add('hit'); }
+let drag = null;
+function pctAt(e){ const r = track.getBoundingClientRect(); return (e.clientX - r.left) / r.width * 100; }
+track.addEventListener('pointerdown', e => {
+  if (e.button !== 0) return;
+  const p = pctAt(e), b = splitToBounds(state.split);
+  const dist = b.map(x => Math.abs(x - p)), min = Math.min.apply(null, dist);
+  const group = [0,1,2].filter(i => dist[i] - min < 0.01 && (i !== 0 || true));
+  drag = { group, start:p, idx: group.length === 1 ? group[0] : null };
+  track.setPointerCapture(e.pointerId);
+  handles[drag.idx !== null ? drag.idx : group[0]].focus({ preventScroll:true });
+  if (drag.idx !== null) { setDivider(drag.idx, p); showReadout(drag.idx); }
+  e.preventDefault();
+});
+track.addEventListener('pointermove', e => {
+  if (!drag) return;
+  const p = pctAt(e);
+  if (drag.idx === null) {
+    if (p < drag.start - 0.3) drag.idx = Math.min.apply(null, drag.group);
+    else if (p > drag.start + 0.3) drag.idx = Math.max.apply(null, drag.group);
+    else return;
+    handles[drag.idx].focus({ preventScroll:true });
+  }
+  setDivider(drag.idx, p); showReadout(drag.idx);
+});
+const endDrag = () => { if (drag) { drag = null; $('readout').classList.remove('on'); renderBar(); } };
+track.addEventListener('pointerup', endDrag); track.addEventListener('pointercancel', endDrag);
+function showReadout(i){
+  const b = splitToBounds(state.split), left = MODELS[BAR_ORDER[i]], right = MODELS[BAR_ORDER[i + 1]];
+  const ro = $('readout');
+  ro.textContent = left.short + ' ' + state.split[BAR_ORDER[i]] + '%  |  ' + right.short + ' ' + state.split[BAR_ORDER[i + 1]] + '%';
+  ro.style.left = Math.min(85, Math.max(15, b[i])) + '%';
+  ro.classList.add('on');
+}
+function renderBar(){
+  const b = splitToBounds(state.split);
+  const fableMoving = drag && drag.idx === 0;
+  track.classList.toggle('fable', state.split[3] > 0 || fableMoving);
+  track.classList.toggle('atcap', state.split[3] >= FABLE_CAP || (fableMoving && state.split[3] >= FABLE_CAP - 8));
+  BAR_ORDER.forEach(mi => {
+    const m = MODELS[mi], v = state.split[mi], d = segs[m.id];
+    d.style.flex = '0 0 ' + v + '%';
+    d.innerHTML = v >= 22 ? '<span>' + m.short + ' ' + v + '%</span>' : v >= 9 ? '<span>' + v + '%</span>' : '';
+  });
+  handles.forEach((h, i) => {
+    h.style.left = b[i] + '%';
+    const l = MODELS[BAR_ORDER[i]], r = MODELS[BAR_ORDER[i + 1]];
+    h.setAttribute('aria-valuenow', b[i]);
+    h.setAttribute('aria-valuetext', l.short + ' ' + state.split[BAR_ORDER[i]] + '%, ' + r.short + ' ' + state.split[BAR_ORDER[i + 1]] + '%');
+  });
+  $('keyrow').innerHTML = BAR_ORDER.filter(mi => state.split[mi] > 0).map(mi =>
+    '<span><i class="dot c-' + MODELS[mi].id + '"></i>' + MODELS[mi].short + ' ' + state.split[mi] + '%</span>').join('') +
+    '<span class="hint">Drag a divider, or start at either end.</span>';
+}
+
+/* ---- controls ---- */
+function buildControls(){
+  pills($('plan'), 'plan', Object.keys(PLANS).map(k => ({ v:k, label:PLANS[k].name + ' $' + PLANS[k].price })), state.plan, v => { state.plan = v; render(); });
+  pills($('mixpick'), 'mix', [{v:'agentic',label:'Coding agent'},{v:'chat',label:'Chat'}], state.mixKey, v => {
+    state.mixKey = v; state.mixTicks = mixToTicks(MIXES[v]); render();
+  });
+  MIXDEFS.forEach((d,i) => sliderRow($('mixsliders'), 'mx-'+d.k, d.label, 1000, v => {
+    if (state.mixKey !== 'custom') { state.mixTicks = mixToTicks(exactMix()); state.mixKey = 'custom'; }
+    state.mixTicks = rebalance(state.mixTicks, i, v, null, 1000);
+    render();
+  }));
+  pills($('splitpresets'), 'splitpreset', SPLITS.map((s,i) => ({ v:String(i), label:s.label })), null, v => { state.split = SPLITS[+v].v.slice(); render(); });
+  MODELS.forEach((m,i) => sliderRow($('splitsliders'), 'sp-'+m.id, m.name + (m.id === 'fable' ? ' (at most 50%)' : ''), m.id === 'fable' ? FABLE_CAP : 100, v => {
+    state.split = rebalance(state.split, i, v, MODELS.map(x => x.id === 'fable' ? FABLE_CAP : 100), 100);
+    render();
+  }));
+  pills($('ttl'), 'ttl', [{v:'5m',label:'5 minutes'},{v:'1h',label:'1 hour'}], state.ttl, v => { state.ttl = v; render(); });
+  $('upp').addEventListener('input', e => { const x = parseFloat(e.target.value); if (x >= 3 && x <= 20) { state.upp = x; render(); } });
+  $('uppreset').addEventListener('click', () => { state.upp = UPP_ULTRA; $('upp').value = '11.3'; render(); });
+  $('ctx').addEventListener('input', () => renderRestart());
+  $('copylink').addEventListener('click', copyLink);
+}
+function syncControls(){
+  document.querySelectorAll('input[name=plan]').forEach(i => { i.checked = i.value === state.plan; });
+  document.querySelectorAll('input[name=mix]').forEach(i => { i.checked = i.value === state.mixKey; });
+  document.querySelectorAll('input[name=ttl]').forEach(i => { i.checked = i.value === state.ttl; });
+  document.querySelectorAll('input[name=splitpreset]').forEach(i => { i.checked = state.split.join() === SPLITS[+i.value].v.join(); });
+  const ticks = state.mixTicks || mixToTicks(exactMix());
+  MIXDEFS.forEach((d,i) => { $('mx-'+d.k).value = ticks[i]; $('mx-'+d.k).parentNode.querySelector('output').textContent = (ticks[i]/10).toFixed(1) + '%'; });
+  $('mixtotal').textContent = 'Total ' + (ticks.reduce((a,b) => a + b, 0) / 10).toFixed(1) + '%' + (state.mixKey === 'custom' ? ' (custom mix in use)' : '');
+  MODELS.forEach((m,i) => { $('sp-'+m.id).value = state.split[i]; $('sp-'+m.id).parentNode.querySelector('output').textContent = state.split[i] + '%'; });
+}
+
+/* ---- layer 1: the answer ---- */
+function mixWord(){ return state.mixKey === 'custom' ? 'your own mix' : state.mixKey === 'chat' ? 'chat' : 'coding-agent work'; }
+function renderAnswer(r){
+  const plan = PLANS[state.plan];
+  const one = {}; r.onePct.forEach(x => one[x.id] = x);
+  $('pval').textContent = fmtMoney(r.total.valueWeek / 100);
+  $('verdict').innerHTML = 'On ' + plan.name + ', a percent spent on Opus is worth about <b>' + fmtTimes(one.opus.valueWeek / one.fable.valueWeek) +
+    ' times</b> a percent spent on Fable, and Fable drains the week <b>' + fmtTimes(r.hour.fableVsOpus) + ' times faster</b>.';
+  const v = r.vsOpus, f = state.split[3];
+  let cmp;
+  if (state.split[2] === 100) cmp = 'An all-Opus week: the one every other split here is compared with.';
+  else if (f === 50 && state.split[2] === 50) cmp = 'Half your week on Fable leaves you about ' + Math.round(v * 100) + '% of the work an all-Opus week gets through.';
+  else if (Math.abs(v - 1) < 0.005) cmp = 'About the same work as an all-Opus week.';
+  else if (v < 1) cmp = 'About ' + Math.round(v * 100) + '% of the work an all-Opus week gets through.';
+  else cmp = 'About ' + fmtTimes(v) + ' times the work an all-Opus week gets through (cheaper models read and write more text per percent).';
+  $('compare').textContent = cmp;
+  $('stats').innerHTML =
+    stat(fmtMoney(r.total.valueWeek), 'a whole week') +
+    stat(fmtMoney(r.total.valueMonth), 'a month') +
+    stat(fmtTimes(r.total.multiple) + '&times;', 'the $' + plan.price + ' you pay') +
+    stat(fmtTok(r.total.tokensM), 'tokens a week (' + mixWord() + ')');
+}
+function stat(v, k){ return '<div class="stat"><div class="big">' + v + '</div><div class="k">' + k + '</div></div>'; }
+
+/* ---- layer 2: why ---- */
+function hbar(id, label, frac, value){
+  if (id === 'sonnet') label += '<small class="est">estimate</small>';
+  return '<div class="hbar"><span>' + label + '</span><span><i class="b c-' + id + '" style="display:block;width:' + Math.max(1.5, frac * 100).toFixed(1) + '%"></i></span><span class="v">' + value + '</span></div>';
+}
+function renderWhy(r){
+  const one = {}; r.onePct.forEach(x => one[x.id] = x);
+  const order = ['haiku','sonnet','opus','fable'];
+  const work = order.map(id => one[id].tokensM / one.opus.tokensM), maxW = Math.max.apply(null, work);
+  $('w1work').innerHTML = order.map((id, i) => hbar(id, modelById(id).short, work[i] / maxW, fmtTimes(work[i]) + '&times;')).join('');
+  const usd = order.map(id => one[id].valueWeek), maxU = Math.max.apply(null, usd);
+  $('w1usd').innerHTML = order.map((id, i) => hbar(id, modelById(id).short, usd[i] / maxU, fmtMoney(usd[i]))).join('');
+  const best = order.reduce((a, id) => one[id].valueWeek > one[a].valueWeek ? id : a, 'opus');
+  $('w1head').textContent = modelById(best).short + ' is worth most per percent';
+  const fo = one.fable, oo = one.opus;
+  $('w1why').innerHTML = 'A percent on Fable gets through about ' + Math.round(fo.tokensM / oo.tokensM * 100) + '% of the work it would on Opus. Fable\'s tokens cost more to buy, so it is still worth about ' +
+    Math.round(fo.valueWeek / oo.valueWeek * 100) + '% as much.<br>Haiku gets through the most work, but its tokens are so cheap that the dollars stay small.<br>' +
+    'A month on Opus is worth ' + fmtMoney(r.allIn[2].valueMonth) + '. Fable can only use half the week, so its best month is ' + fmtMoney(r.allIn[3].valueMonth) + '.';
+  const ms = r.meterShare;
+  const rt = ms.cr.tokens, rl = ms.cr.meter;
+  $('w2head').textContent = 'Re-reading: ' + fmtPct(rt) + ' of tokens, ' + fmtPct(rl) + ' of your limit';
+  $('w2tok').innerHTML = '<i class="k-re" style="width:' + (rt * 100) + '%"></i><i class="k-rest" style="width:' + ((1 - rt) * 100) + '%"></i>';
+  $('w2lim').innerHTML = '<i class="k-re" style="width:' + (rl * 100) + '%"></i><i class="k-rest" style="width:' + ((1 - rl) * 100) + '%"></i>';
+  $('w2why').textContent = 'Each message re-reads the whole conversation: 40 times cheaper per token than new input, but still ' +
+    (rl > 0.27 && rl < 0.4 ? 'about a third' : fmtPct(rl)) + ' of your limit.';
+  renderRestart();
+}
+function ctxTokens(){ return Math.round(Math.pow(10, 4 + (+$('ctx').value) / 50) / 1000) * 1000; }   // 10K .. 1M
+function renderRestart(){
+  const ctx = ctxTokens(), pool = compute(currentInput()).poolM * 1e6;
+  const pct = (m, f) => m.w * f * ctx / pool * 100;
+  const o = modelById('opus'), fb = modelById('fable');
+  $('ctxlabel').textContent = fmtTok(ctx / 1e6) + ' tokens';
+  $('w3read').textContent = fmtSmallPct(pct(o, FORMULA.cr));
+  $('w3restart').textContent = fmtSmallPct(pct(o, FORMULA.cw));
+  $('w3why').textContent = 'Of your ' + PLANS[state.plan].name + ' week, on Opus (Fable: ' + fmtSmallPct(pct(fb, FORMULA.cr)) + ' and ' + fmtSmallPct(pct(fb, FORMULA.cw)) +
+    '). A pause of 5 minutes or an hour, by tool, drops the saved copy.';
+}
+
+/* ---- layer 3: the working ---- */
+function renderWorking(r){
+  $('splittable').tBodies[0].innerHTML = r.rows.map(x =>
+    '<tr><td><i class="dot c-' + x.id + '"></i>' + x.name + '</td>' +
+    '<td class="n" data-l="Share of week">' + x.share + '%</td>' +
+    '<td class="n" data-l="Tokens / week">' + (x.share ? fmtTok(x.tokensM) : '-') + '</td>' +
+    '<td class="n" data-l="Pay-as-you-go / week">' + (x.share ? fmtUSD(x.valueWeek) : '-') + '</td>' +
+    '<td class="n" data-l="Per month">' + (x.share ? fmtUSD(x.valueMonth) : '-') + '</td></tr>').join('');
+  $('pcttable').tBodies[0].innerHTML = r.onePct.map(x =>
+    '<tr><td><i class="dot c-' + x.id + '"></i>' + x.name + ' (weight ' + x.w + ')</td><td class="n">' + fmtTok(x.tokensM) + '</td><td class="n">' + fmtUSD(x.valueWeek) + '</td></tr>').join('');
+  $('hour').textContent = 'The same work uses your week ' + r.hour.fableVsOpus.toFixed(1) + ' times faster on Fable than on Opus (7.9 / 2.2), and ' +
+    r.hour.opusVsSonnet.toFixed(1) + ' times faster on Opus than on Sonnet.';
+  $('kindtable').tBodies[0].innerHTML = ['cr','cw','out','in'].map(k =>
+    '<tr><td>' + KIND[k] + '</td><td class="n">' + fmtPct(r.meterShare[k].tokens, 1) + '</td><td class="n">' + fmtPct(r.meterShare[k].meter, 1) + '</td></tr>').join('');
+}
+function renderCheck(){
+  const rows = semiCheck();
+  $('checktable').tBodies[0].innerHTML = rows.map(c =>
+    '<tr class="' + (c.match ? 'ok' : 'bad') + '"><td>' + c.label + '</td>' +
+    '<td class="n" data-l="SemiAnalysis">' + (c.label.indexOf('Fable') === 0 ? 'about ' : '') + fmtUSDfull(c.sa) + '</td>' +
+    '<td class="n" data-l="This formula">' + fmtUSDfull(c.formula) + '</td>' +
+    '<td class="n" data-l="Gap">' + (c.gap >= 0 ? '+' : '') + (c.gap * 100).toFixed(1) + '%</td>' +
+    '<td class="verdict" data-l="Verdict">' + (c.match ? 'Matches (within 1%)' : 'Does not match') + '</td></tr>').join('');
+  const sa = rows.filter(c => c.model === 'sonnet');
+  $('sonnetnote').innerHTML = '<b>Open question: Sonnet.</b> SemiAnalysis shows ' + fmtUSDfull(sa[0].sa) + ' (coding agent) and ' + fmtUSDfull(sa[1].sa) +
+    ' (chat) for a month of Sonnet 5.5; this formula gives ' + fmtUSDfull(sa[0].formula) + ' and ' + fmtUSDfull(sa[1].formula) +
+    '. A different Sonnet weight alone cannot explain both: it would need to be about ' + sa[0].wNeeded.toFixed(2) + ' for one and ' + sa[1].wNeeded.toFixed(2) +
+    ' for the other, against 1.5. What would settle it: the token mix and prices behind their Sonnet bars, or a Sonnet-only week measured on a real account. Until then, the Sonnet figures on this page are the formula\'s, not theirs.';
+}
+function renderPrices(){
+  $('pricetable').tBodies[0].innerHTML = MODELS.map(m => '<tr><td>' + m.name + '</td>' +
+    ['in','out','cr','cw5','cw1'].map(k => '<td class="n" data-l="' + ({in:'Input',out:'Output',cr:'Cache read',cw5:'Write 5 min',cw1:'Write 1 hour'})[k] + '">' + m.p[k] + '</td>').join('') + '</tr>').join('');
+}
+
+/* ---- C. the link ---- */
+function writeHash(){
+  const h = '#' + encodeHash(state);
+  if (location.hash !== h) history.replaceState(null, '', h);
+}
+function readHash(){
+  const d = decodeHash(location.hash);
+  if (d.plan) state.plan = d.plan;
+  if (d.mixKey) { state.mixKey = d.mixKey; state.mixTicks = d.mixKey === 'custom' ? d.mixTicks : mixToTicks(MIXES[d.mixKey]); }
+  if (d.split) state.split = d.split;
+}
+function copyLink(){
+  writeHash();
+  const done = ok => { $('copied').textContent = ok ? 'Link copied. It holds your plan, kind of work and split, nothing else.' : 'Copy this link from the address bar.'; };
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(location.href).then(() => done(true), () => done(false));
+  else done(false);
+}
+window.addEventListener('hashchange', () => { readHash(); render(); });
+
+function render(){
+  syncControls();
+  const r = compute(currentInput());
+  renderBar(); renderAnswer(r); renderWhy(r); renderWorking(r);
+  writeHash();
+  if (lastLog) renderLog();
+}
+
+/* ---- A. will I run out ---- */
+const DAYS = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+let roMode = 'on';
+function buildRunOut(){
+  $('ro-day').innerHTML = '<option value="">Pick a day</option>' + DAYS.map((d, i) => '<option value="' + i + '">' + d + '</option>').join('');
+  pills($('ro-mode'), 'romode', [{ v:'on', label:'On a day' }, { v:'in', label:'In days' }], roMode, v => {
+    // carry the reset already shown into the other form, so switching never changes the answer
+    const R = resetHours(), now = new Date();
+    if (v === 'in' && R > 0 && R <= 168) { const t = Math.round(R); $('ro-days').value = String(Math.floor(t / 24)); $('ro-hours').value = String(t % 24); }
+    if (v === 'on' && R > 0 && R <= 168) { const t = new Date(now.getTime() + R * 36e5); $('ro-day').value = String(t.getDay()); $('ro-time').value = String(t.getHours()).padStart(2, '0') + ':' + String(t.getMinutes()).padStart(2, '0'); }
+    roMode = v; $('ro-on').hidden = v !== 'on'; $('ro-in').hidden = v !== 'in'; renderRunOut();
+  });
+  ['ro-now','ro-ago','ro-day','ro-time','ro-days','ro-hours'].forEach(id => $(id).addEventListener('input', renderRunOut));
+}
+const when = d => d.toLocaleString('en-GB', { weekday:'short', hour:'2-digit', minute:'2-digit' });
+function dur(h){
+  if (h < 1) return 'under an hour';
+  const d = Math.floor(h / 24), hh = Math.round(h - d * 24);
+  if (d === 0) return hh + (hh === 1 ? ' hour' : ' hours');
+  return d + (d === 1 ? ' day' : ' days') + (hh ? ' ' + hh + (hh === 1 ? ' hour' : ' hours') : '');
+}
+function resetHours(){
+  if (roMode === 'on') { if ($('ro-day').value === '' || !$('ro-time').value) return NaN; const t = $('ro-time').value.split(':'); return hoursUntil(+$('ro-day').value, +t[0], +t[1], new Date()); }
+  if ($('ro-days').value === '' && $('ro-hours').value === '') return NaN;
+  return (+$('ro-days').value || 0) * 24 + (+$('ro-hours').value || 0);
+}
+// The first thing wrong with the inputs, as one plain line, or '' when they are fine.
+function runOutProblem(){
+  const num = id => { const v = $(id).value; return v === '' ? null : +v; };
+  const used = num('ro-now'), ago = num('ro-ago');
+  if ($('ro-now').validity.badInput || (used != null && !(used >= 0 && used <= 100))) return 'Enter a percent from 0 to 100';
+  if (roMode === 'on' && used != null && ($('ro-day').value === '' || !$('ro-time').value)) return 'Pick the day and time it resets';
+  if (roMode === 'in') {
+    const d = num('ro-days'), h = num('ro-hours');
+    if ($('ro-days').validity.badInput || (d != null && !(d >= 0))) return 'Days must be 0 or more';
+    if ($('ro-hours').validity.badInput || (h != null && !(h >= 0 && h <= 23))) return 'Hours must be 0 to 23';
+    const R = resetHours();
+    if (used != null && !(R > 0)) return 'Enter when your week resets';
+    if (R > 168) return 'A week resets within 7 days';
+  }
+  if ($('ro-ago').validity.badInput || (ago != null && !(ago >= 0 && ago <= 100))) return 'Enter the hour-ago percent from 0 to 100';
+  if (ago != null && used != null && ago > used) return 'An hour ago should be less than now';
+  return '';
+}
+function renderRunOut(){
+  const now = new Date(), R = resetHours();
+  const box = $('ro-result'), big = $('ro-big'), txt = $('ro-text');
+  box.classList.remove('warn'); big.classList.remove('msg');
+  const say = (b, t, warn) => { big.textContent = b; txt.textContent = t; if (warn) box.classList.add('warn'); };
+  const problem = runOutProblem();
+  if (problem) { big.classList.add('msg'); say(problem, ''); return drawRunOut(null); }
+  if ($('ro-now').value === '') { say('Enter your percent', 'Type the percent your app shows and when it resets.'); return drawRunOut(null); }
+  const ago = $('ro-ago').value;
+  const o = runOut({ used:+$('ro-now').value, hoursToReset:R, ago: ago === '' ? null : +ago });
+  const resetAt = new Date(now.getTime() + R * 36e5);
+  if (o.error) { big.classList.add('msg'); say(o.error === 'used' ? 'Enter a percent from 0 to 100' : 'A week resets within 7 days', ''); return drawRunOut(null); }
+  if (o.full) { say('Out until ' + when(resetAt), 'You have used your whole week. It resets in ' + dur(R) + '.', true); return drawRunOut(o, resetAt); }
+  if (o.tooEarly) { say('Too early to tell', 'Your week has only just started. Add the percent from an hour ago to see your pace.'); return drawRunOut(null); }
+  if (o.idle) { say('You last the week', (o.mode === 'hour' ? 'Nothing used in the last hour.' : 'Nothing used yet.') + ' You can use about ' + o.perDayAllowed.toFixed(0) + '% a day until the reset (' + when(resetAt) + ').'); return drawRunOut(o, resetAt); }
+  const emptyAt = new Date(now.getTime() + o.hoursToEmpty * 36e5);
+  if (o.mode === 'week') {
+    if (o.runsOut) say('Runs out ' + when(emptyAt), 'Your pace so far is ' + o.perDayNow.toFixed(0) + '% a day. That runs out ' + dur(o.earlyBy) + ' before the reset. To last, use about ' +
+        o.perDayAllowed.toFixed(0) + '% a day (' + Math.round(o.slowBy * 100) + '% less).', true);
+    else say('You last the week', 'Your pace so far is ' + o.perDayNow.toFixed(0) + '% a day: about ' + Math.round(o.atReset) + '% by the reset (' + when(resetAt) +
+        '). You can use up to ' + o.perDayAllowed.toFixed(0) + '% a day and still last.');
+  } else {
+    if (o.runsOut) say('Out in ' + dur(o.hoursToEmpty), 'Last hour: ' + fmtTimes(o.rate) + '%. Non-stop, you run out ' + when(emptyAt) + ', before the reset. To last, keep to ' +
+        o.perDayAllowed.toFixed(0) + '% a day: about ' + fmtTimes(o.hoursPerDay) + ' hours like the last one.', true);
+    else say('You last the week', 'Last hour: ' + fmtTimes(o.rate) + '%. Even non-stop you reach the reset (' + when(resetAt) + '). You can use up to ' + o.perDayAllowed.toFixed(0) + '% a day.');
+  }
+  drawRunOut(o, resetAt);
+}
+// The chart keeps the same size in every state, so nothing below it moves; with no answer it shows the empty week.
+function drawRunOut(o, resetAt){
+  const svg = $('ro-svg');
+  const W = Math.max(300, Math.round(svg.getBoundingClientRect().width) || 640), H = 170, L = 34, Rt = 10, T = 18, B = 28;
+  const x = h => L + h / 168 * (W - L - Rt), y = p => T + (1 - Math.min(100, p) / 100) * (H - T - B);
+  let s = '';
+  s += '<line x1="' + L + '" y1="' + y(100) + '" x2="' + (W - Rt) + '" y2="' + y(100) + '" stroke="var(--warn)" stroke-width="3"/>';
+  s += '<text x="' + (L + 4) + '" y="' + (y(100) - 5) + '" font-size="12" style="fill:var(--warn)">Your limit</text>';
+  s += '<line x1="' + L + '" y1="' + y(0) + '" x2="' + (W - Rt) + '" y2="' + y(0) + '" stroke="var(--fg)" stroke-width="2"/>';
+  s += '<line x1="' + x(168) + '" y1="' + T + '" x2="' + x(168) + '" y2="' + y(0) + '" stroke="var(--fg)" stroke-width="2" stroke-dasharray="4 3"/>';
+  s += '<text x="' + x(168) + '" y="' + (H - 8) + '" font-size="12" text-anchor="end">' + (resetAt ? 'reset ' + when(resetAt) : 'reset') + '</text>';
+  s += '<text x="' + L + '" y="' + (H - 8) + '" font-size="12">week start</text>';
+  s += '<text x="' + (L - 6) + '" y="' + (y(100) + 4) + '" font-size="11" text-anchor="end">100</text><text x="' + (L - 6) + '" y="' + (y(0) + 4) + '" font-size="11" text-anchor="end">0</text>';
+  if (o) {
+    const nowH = o.elapsedH;
+    // so far: a straight line from the week start (an average; the real path is steps)
+    s += '<line x1="' + x(0) + '" y1="' + y(0) + '" x2="' + x(nowH) + '" y2="' + y(o.used) + '" stroke="var(--fg)" stroke-width="4" stroke-linecap="round"/>';
+    if (!o.full && o.rate > 0) {
+      const endH = o.runsOut ? nowH + o.hoursToEmpty : 168, endP = o.runsOut ? 100 : o.used + o.rate * o.hoursToReset;
+      const col = o.runsOut ? 'var(--warn)' : 'var(--fg)';
+      s += '<line x1="' + x(nowH) + '" y1="' + y(o.used) + '" x2="' + x(Math.min(168, endH)) + '" y2="' + y(Math.min(100, endP)) + '" stroke="' + col + '" stroke-width="3" stroke-dasharray="7 5"/>';
+      if (o.runsOut) s += '<circle cx="' + x(endH) + '" cy="' + y(100) + '" r="7" fill="var(--warn)"/>';
+    }
+    s += '<circle cx="' + x(nowH) + '" cy="' + y(o.used) + '" r="6" fill="var(--fg)"/>';
+    // the label goes below and right of the point: the line so far arrives from the lower left and the
+    // projection leaves to the upper right, so that corner is clear. Near the right edge or the floor, above and left.
+    const flip = x(nowH) > W - 110 || y(o.used) > H - B - 24;
+    s += '<text x="' + (x(nowH) + (flip ? -12 : 12)) + '" y="' + (y(o.used) + (flip ? -12 : 22)) + '" font-size="13" text-anchor="' + (flip ? 'end' : 'start') + '">now, ' + Math.round(o.used) + '%</text>';
+  }
+  svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+  svg.innerHTML = s;
+}
+
+/* ---- B. your own logs ---- */
+const MAX_BYTES = 2e9, MAX_FILES = 20000;
+let lastLog = null;
+const tick = () => new Promise(res => setTimeout(res, 0));
+async function readText(file, onLine, progress){
+  // Stream the file in chunks so a big folder neither freezes the page nor fills memory.
+  if (file.text && !file.stream) { (await file.text()).split('\n').forEach(onLine); return; }
+  const reader = file.stream().pipeThrough(new TextDecoderStream()).getReader();
+  let rest = '', t = performance.now();
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    const parts = (rest + value).split('\n'); rest = parts.pop();
+    for (const l of parts) onLine(l);
+    progress(value.length);
+    if (performance.now() - t > 40) { await tick(); t = performance.now(); }
+  }
+  if (rest) onLine(rest);
+}
+async function readLogs(files, isSample){
+  const acc = newLog(), msgs = [];
+  let bytes = 0, read = 0, notJsonl = 0, notTranscript = [];
+  const list = Array.from(files);
+  const jsonl = list.filter(f => /\.jsonl$/i.test(f.name));
+  notJsonl = list.length - jsonl.length;
+  const prog = $('logprog');
+  for (const f of jsonl) {
+    if (read >= MAX_FILES || bytes + f.size > MAX_BYTES) { msgs.push('Stopped after ' + read + ' files (' + (bytes / 1e9).toFixed(1) + ' GB): this page reads up to ' + MAX_FILES.toLocaleString('en-US') + ' files or 2 GB at once. The results cover what was read; drop fewer files to see the rest.'); break; }
+    let kinds = { call:0, dup:0, transcript:0, other:0 };
+    await readText(f, l => { if (l) kinds[absorbLine(acc, l)]++; }, n => { bytes += n; prog.textContent = 'Reading ' + f.name + '... ' + (bytes / 1e6).toFixed(0) + ' MB, ' + acc.calls.size.toLocaleString('en-US') + ' calls so far'; });
+    read++;
+    if (!kinds.call && !kinds.dup && !kinds.transcript) notTranscript.push(f.name);
+    await tick();
+  }
+  if (notTranscript.length) msgs.push('Ignored ' + notTranscript.length + (notTranscript.length === 1 ? ' file' : ' files') + ' that ' + (notTranscript.length === 1 ? 'is' : 'are') + ' not a Claude Code transcript: ' + notTranscript.slice(0, 3).join(', ') + (notTranscript.length > 3 ? ' and more' : '') + '.');
+  if (notJsonl) msgs.push('Skipped ' + notJsonl + ' other ' + (notJsonl === 1 ? 'file' : 'files') + ' (only .jsonl files are transcripts).');
+  if (acc.dupLines) msgs.push(acc.dupLines.toLocaleString('en-US') + (acc.dupLines === 1 ? ' line' : ' lines') + ' repeated a call already counted (Claude Code writes one line per part of a reply, and resumed sessions copy old calls). Each call is counted once.');
+  const sk = Object.keys(acc.skipped); if (sk.length) msgs.push('Not counted (no known weight): ' + sk.slice(0, 4).join(', ') + '.');
+  const es = Object.keys(acc.estimated); if (es.length) msgs.push('Given their family\'s current weight: ' + es.slice(0, 4).join(', ') + '.');
+  prog.textContent = acc.calls.size ? '' : (msgs[0] || 'No Claude Code calls found in those files.');
+  if (!acc.calls.size) { $('lg-result').hidden = true; lastLog = null; if (msgs.length > 1) prog.textContent = msgs.join(' '); return null; }
+  lastLog = { acc, msgs, sample: !!isSample };
+  renderLog();
+  $('lg-result').hidden = false;
+  return lastLog;
+}
+function renderLog(){
+  const s = summariseLog(lastLog.acc, state.plan, state.upp), plan = PLANS[state.plan];
+  lastLog.summary = s;
+  $('lg-big').textContent = '1% of your week: ' + fmtMoney(s.valuePerPct);
+  const nd = s.days.length;
+  $('lg-text').textContent = (lastLog.sample ? 'Made-up sample data: ' : '') + s.calls.toLocaleString('en-US') + (s.calls === 1 ? ' call' : ' calls') + ' over ' + nd + (nd === 1 ? ' day' : ' days') + ' used about ' + fmtSmallPct(s.pctOfWeek) +
+    ' of ' + (plan.name === 'Ultra' ? 'an ' : 'a ') + plan.name + ' week' + (s.pctOfWeek > 100 ? ' (' + (s.pctOfWeek / 100).toFixed(1) + ' weeks)' : '') + ', worth ' + fmtMoney(s.value) + ' at pay-as-you-go prices.';
+  const bar = $('lg-bar');
+  bar.innerHTML = BAR_ORDER.map(mi => { const id = MODELS[mi].id, v = s.split[mi]; return v > 0 ? '<div class="seg" data-m="' + id + '" style="flex:0 0 ' + v + '%">' + (v >= 12 ? Math.round(v) + '%' : '') + '</div>' : ''; }).join('');
+  $('lg-key').innerHTML = BAR_ORDER.filter(mi => s.split[mi] > 0).map(mi => '<span><i class="dot c-' + MODELS[mi].id + '"></i>' + MODELS[mi].short + ' ' + fmtSmallPct(s.split[mi]) + '</span>').join('');
+  const top = BAR_ORDER.reduce((a, mi) => s.split[mi] > s.split[a] ? mi : a, 2);
+  $('lg-modelhead').textContent = MODELS[top].short + ' took most of your limit: ' + fmtSmallPct(s.split[top]);
+  if (s.busiest.length) $('lg-dayhead').textContent = 'Busiest day: ' + new Date(s.busiest[0].day + 'T12:00:00').toLocaleDateString('en-GB', { weekday:'short', day:'numeric', month:'short' }) + ', ' + fmtSmallPct(s.busiest[0].pctOfWeek) + ' of a week';
+  const rt = s.kinds.cr.tokens / Math.max(1, s.tokens), rl = s.kinds.cr.units / Math.max(1, s.units);
+  $('lg-kindhead').textContent = 'Re-reading: ' + fmtPct(rt) + ' of your tokens, ' + fmtPct(rl) + ' of your limit';
+  $('lg-tok').innerHTML = '<i class="k-re" style="width:' + rt * 100 + '%"></i><i class="k-rest" style="width:' + (1 - rt) * 100 + '%"></i>';
+  $('lg-lim').innerHTML = '<i class="k-re" style="width:' + rl * 100 + '%"></i><i class="k-rest" style="width:' + (1 - rl) * 100 + '%"></i>';
+  const mx = Math.max.apply(null, s.busiest.map(d => d.pctOfWeek).concat([1]));
+  $('lg-days').innerHTML = s.busiest.map(d => {
+    const dt = new Date(d.day + 'T12:00:00');
+    return '<li><span>' + dt.toLocaleDateString('en-GB', { weekday:'short', day:'numeric', month:'short' }) + '</span><span><i class="b" style="display:block;width:' + Math.max(1, d.pctOfWeek / mx * 100).toFixed(1) + '%"></i></span><span class="v">' + fmtSmallPct(d.pctOfWeek) + '</span></li>';
+  }).join('');
+  $('lg-msgs').innerHTML = lastLog.msgs.map(m => '<li></li>').join('');
+  [...$('lg-msgs').children].forEach((li, i) => { li.textContent = lastLog.msgs[i]; });
+}
+function logSplitForBar(s){
+  // the logs' split, with Fable held to its cap, in whole percents that add to 100
+  let v = s.split.slice();
+  if (v[3] > FABLE_CAP) { const rest = v[0] + v[1] + v[2]; v = rest > 0 ? [v[0] / rest * 50, v[1] / rest * 50, v[2] / rest * 50, 50] : [0, 0, 50, 50]; }
+  return roundToTotal(v, 100, [100, 100, 100, FABLE_CAP]);
+}
+function buildLogs(){
+  const drop = $('drop');
+  $('lg-pickf').addEventListener('click', () => $('lg-files').click());
+  $('lg-pickd').addEventListener('click', () => $('lg-dir').click());
+  $('lg-files').addEventListener('change', e => readLogs(e.target.files));
+  $('lg-dir').addEventListener('change', e => readLogs(e.target.files));
+  $('lg-sample').addEventListener('click', () => readLogs(sampleFiles().map(f => new File([f.text], f.name, { type:'application/json' })), true));
+  $('lg-use').addEventListener('click', () => {
+    if (!lastLog) return;
+    const s = lastLog.summary;
+    state.split = logSplitForBar(s);
+    const k = s.kinds, tot = TYPES.reduce((a, t) => a + k[t].tokens, 0);
+    if (tot > 0) { const m = {}; TYPES.forEach(t => m[t] = k[t].tokens); state.mixTicks = mixToTicks(m); state.mixKey = 'custom'; }
+    render(); window.scrollTo({ top:0, behavior:'smooth' });
+  });
+  ['dragenter','dragover'].forEach(t => drop.addEventListener(t, e => { e.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave','drop'].forEach(t => drop.addEventListener(t, () => drop.classList.remove('over')));
+  drop.addEventListener('drop', async e => {
+    e.preventDefault();
+    const items = e.dataTransfer.items, files = [];
+    const entries = items ? [...items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean) : [];
+    if (!entries.length) return readLogs(e.dataTransfer.files);
+    $('logprog').textContent = 'Finding transcript files...';
+    const walk = async en => {
+      if (files.length > MAX_FILES) return;
+      if (en.isFile) { files.push(await new Promise((res, rej) => en.file(res, rej))); return; }
+      const rd = en.createReader();
+      for (;;) { const batch = await new Promise((res, rej) => rd.readEntries(res, rej)); if (!batch.length) break; for (const c of batch) await walk(c); }
+    };
+    for (const en of entries) await walk(en);
+    readLogs(files);
+  });
+}
+
+buildBar(); buildControls(); buildRunOut(); buildLogs(); drawRunOut(null);
+let rsz; window.addEventListener('resize', () => { clearTimeout(rsz); rsz = setTimeout(renderRunOut, 150); });
+state.mixTicks = mixToTicks(exactMix());
+readHash();
+renderPrices(); renderCheck(); render();
+</script>
+</body>
+</html>

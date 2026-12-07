@@ -1,0 +1,25 @@
+# census output — never commit your own usage
+census.csv
+census-api.csv
+census-export-*.csv
+census-summary.json
+*.png
+!docs/*.png
+
+# python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# editors and os
+.DS_Store
+.idea/
+.vscode/
