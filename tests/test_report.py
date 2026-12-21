@@ -20,3 +20,24 @@ def test_report_runs_from_a_clone_with_nothing_installed(tmp_path):
     )
     assert result.returncode == 0, result.stderr
     assert (tmp_path / "out" / "census.csv").exists()
+
+
+def test_an_empty_machine_is_told_so_not_shown_a_usage_error(tmp_path, capsys):
+    from token_usage_graph import report
+
+    (tmp_path / "home").mkdir()
+    assert report.main(["--home", str(tmp_path / "home"), "--out", str(tmp_path / "out")]) == 0
+    shown = capsys.readouterr()
+    assert "No usage records found" in shown.out
+    assert "usage:" not in shown.out + shown.err
+
+
+def test_an_output_folder_that_cannot_be_made_is_one_plain_line(tmp_path, capsys):
+    import pytest
+
+    from token_usage_graph import report
+
+    (tmp_path / "file").write_text("")
+    with pytest.raises(SystemExit):
+        report.main(["--out", str(tmp_path / "file" / "out")])
+    assert "cannot write to" in capsys.readouterr().err

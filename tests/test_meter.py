@@ -124,7 +124,7 @@ def calibrated(home, readings_path, hours=6.0):
 
 
 class TestFormula:
-    def test_published_weights_match_the_longest_prefix(self):
+    def test_published_weights_match_the_exact_model(self):
         day = date(2026, 10, 1)
         assert meter.model_weight("claude-opus-5-5", day) == (2.2, "")
         assert meter.model_weight("claude-opus-5-5-20261001", day) == (2.2, "")
@@ -138,6 +138,10 @@ class TestFormula:
         assert weight == 1.5 and how.startswith("estimated")
         weight, how = meter.model_weight("claude-opus-4-1", day)  # $15 input: top tier
         assert weight == 10.0 and how.startswith("estimated")
+
+    def test_a_new_model_is_marked_estimated_not_given_an_older_ones_published_weight(self):
+        weight, how = meter.model_weight("claude-opus-5-6", date(2026, 12, 21))
+        assert weight == 2.75 and how.startswith("estimated")
 
     def test_a_model_with_no_weight_and_no_price_is_left_out_not_guessed(self):
         weight, how = meter.model_weight("claude-something-new", date(2026, 10, 1))

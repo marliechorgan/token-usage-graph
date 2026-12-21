@@ -50,7 +50,7 @@ SEMIANALYSIS = "SemiAnalysis (5 Oct and 3 Dec 2026)"
 TOKEN_TYPES = ("input", "cache write", "cache read", "output")
 
 #: One published version of the community formula. ``coefs`` follow TOKEN_TYPES; ``pool`` is units per 1% of a
-#: Max 20x week; ``weights`` are keyed by model-id prefix (the longest matching prefix wins).
+#: Max 20x week; ``weights`` are keyed by model id (see `pricing.match_model`).
 Formula = namedtuple("Formula", "since coefs pool weights sources")
 
 FORMULAS = [
@@ -86,19 +86,10 @@ def formula_for(day):
     return max(applicable, key=lambda f: f.since) if applicable else FORMULAS[0]
 
 
-def _match(model, table):
-    best = None
-    for key in table:
-        boundary = model.startswith(key) and not model[len(key):len(key) + 1].isalnum()
-        if boundary and (best is None or len(key) > len(best)):
-            best = key
-    return best
-
-
 def model_weight(model, day):
     """(weight, how) for a model on a date; weight None when the model has neither a weight nor a list price."""
     weights = formula_for(day).weights
-    key = _match(model, weights)
+    key = pricing.match_model(model, weights)
     if key:
         return weights[key], ""
     rates = pricing.price_for(model, day)

@@ -9,6 +9,8 @@ available separately as ``scan`` and ``chart``; this is the version you run when
 from __future__ import annotations
 
 import argparse
+import csv
+import json
 import os
 import sys
 
@@ -18,6 +20,11 @@ if not __package__:  # run as a file from a clone: make the package importable w
 from token_usage_graph import census
 
 __all__ = ["main"]
+
+
+def has_rows(path) -> bool:
+    with open(path, newline="", encoding="utf-8") as handle:
+        return next(csv.DictReader(handle), None) is not None
 
 
 def main(argv=None) -> int:
@@ -31,6 +38,10 @@ def main(argv=None) -> int:
     parser.add_argument("--meter", action="store_true",
                         help="also estimate what the Claude Code logs cost against the weekly limit (see meter --help)")
     args = parser.parse_args(argv)
+    try:
+        os.makedirs(args.out, exist_ok=True)
+    except OSError as error:
+        parser.error(f"cannot write to {args.out}: {error.strerror}")
 
     scan_args = ["--out", args.out]
     if args.home:
@@ -45,6 +56,17 @@ def main(argv=None) -> int:
              if os.path.exists(os.path.join(args.out, name))]
     if extra:
         print(f"including {len(extra)} imported file(s) alongside the local scan")
+    if args.prices and any(has_rows(path) for path in (csv_path, *extra)):
+        from token_usage_graph.costs import cost_summary, print_costs
+
+        costs = cost_summary([csv_path, *extra])
+        print_costs(costs)
+        summary_path = os.path.join(args.out, "census-summary.json")
+        with open(summary_path, encoding="utf-8") as handle:
+            summary = json.load(handle)
+        summary["list_price_usd"] = costs
+        with open(summary_path, "w", encoding="utf-8") as handle:
+            json.dump(summary, handle, indent=1)
     if args.meter:
         from token_usage_graph import meter
 
@@ -52,6 +74,10 @@ def main(argv=None) -> int:
         meter.main(["--home", args.home] if args.home else [])
 
     if args.no_chart:
+        return 0
+    if not any(has_rows(path) for path in (csv_path, *extra)):
+        print("\nNo usage records found, so there is nothing to chart. That is normal if none of the tools\n"
+              "listed in the README has run on this machine. If one has, point at its home folder with --home.")
         return 0
     try:
         from token_usage_graph import chart

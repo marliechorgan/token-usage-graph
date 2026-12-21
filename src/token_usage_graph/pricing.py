@@ -17,13 +17,15 @@ rates, and negotiated, batch, priority, fast-mode, long-context and data-residen
 
 from __future__ import annotations
 
+import re
 from collections import namedtuple
 from datetime import date
 
-__all__ = ["ANTHROPIC_SOURCE", "OPENAI_SOURCE", "Price", "price_for", "price_row", "unpriced_models"]
+__all__ = ["ANTHROPIC_SOURCE", "OPENAI_SOURCE", "Price", "match_model", "price_for", "price_row", "unpriced_models"]
 
-ANTHROPIC_SOURCE = "https://platform.claude.com/docs/en/about-claude/pricing (checked 2026-11-05)"
-OPENAI_SOURCE = "https://developers.openai.com/api/docs/pricing (checked 2026-09-12)"
+ANTHROPIC_SOURCE = "https://platform.claude.com/docs/en/about-claude/pricing (checked 2026-12-21)"
+OPENAI_SOURCE = "https://developers.openai.com/api/docs/pricing (checked 2026-12-15)"
+OPENAI_CODEX_52_SOURCE = "https://developers.openai.com/api/docs/models/gpt-5.2-codex (checked 2026-12-21)"
 
 #: USD per million tokens. ``cache_write_5m`` / ``cache_write_1h`` default to the vendor multiplier when None:
 #: 1.25x input for a 5-minute write, 2x input for a 1-hour write. ``since`` is the day the price took effect.
@@ -34,15 +36,18 @@ def _p(inp, out, cache_read, *, write_5m=None, write_1h=None, since=None, source
     return Price(inp, out, cache_read, write_5m, write_1h, since, source)
 
 
-#: Keyed by model-id prefix so dated snapshot ids (``claude-haiku-4-5-20251001``) match their family.
+#: Keyed by model id. `match_model` lets a snapshot of the same model (``claude-haiku-4-5-20251001``) use its key,
+#: and nothing else: a newer model whose id merely starts with a key has no price until it is added here.
 #: Each value is a list of prices oldest-first; the entry in force on the day of use is the one applied.
 PRICES = {
     # -- Anthropic. Stable since launch; cache reads are 0.1x input except where stated. ------------------
+    "claude-fable-5-2": [_p(8, 40, 0.20, source=ANTHROPIC_SOURCE)],  # cache read 0.025x, not 0.1x
+    "claude-mythos-5-2": [_p(8, 40, 0.20, source=ANTHROPIC_SOURCE)],
     "claude-fable-5-1": [_p(10, 50, 0.25, source=ANTHROPIC_SOURCE)],  # cache read 0.025x, not 0.1x
     "claude-fable-5": [_p(10, 50, 1.0, source=ANTHROPIC_SOURCE)],
     "claude-mythos-5-1": [_p(10, 50, 0.25, source=ANTHROPIC_SOURCE)],
     "claude-mythos-5": [_p(10, 50, 1.0, source=ANTHROPIC_SOURCE)],
-    # A longer id must come before its prefix: the first matching key wins, so these sit above claude-opus-5.
+    "claude-opus-5-6": [_p(4, 20, 0.20, source=ANTHROPIC_SOURCE)],  # cache read 0.05x
     "claude-opus-5-5": [_p(4, 20, 0.20, source=ANTHROPIC_SOURCE)],
     "claude-opus-5": [_p(5, 25, 0.50, source=ANTHROPIC_SOURCE)],
     "claude-opus-4-8": [_p(5, 25, 0.50, source=ANTHROPIC_SOURCE)],
@@ -53,6 +58,7 @@ PRICES = {
     "claude-opus-4": [_p(15, 75, 1.50, source=ANTHROPIC_SOURCE)],
     # Sonnet 5 launched at $2/$10 as introductory pricing; a rise to $3/$15 on 2026-09-01 was announced and
     # then cancelled, so there is one price for the model's whole life.
+    "claude-sonnet-5-6": [_p(2, 10, 0.10, source=ANTHROPIC_SOURCE)],
     "claude-sonnet-5-5": [_p(2, 10, 0.10, source=ANTHROPIC_SOURCE)],
     "claude-sonnet-5": [_p(2, 10, 0.20, source=ANTHROPIC_SOURCE)],
     "claude-sonnet-4-6": [_p(3, 15, 0.30, source=ANTHROPIC_SOURCE)],
@@ -64,10 +70,21 @@ PRICES = {
     "claude-3-5-haiku": [_p(0.80, 4, 0.08, source=ANTHROPIC_SOURCE)],  # retired 2026-02-19
     "claude-3-7-sonnet": [_p(3, 15, 0.30, source=ANTHROPIC_SOURCE)],  # retired 2026-02-19
     # -- OpenAI. Cache writes are 1.25x input on GPT-5.6 and later; there is no 1-hour tier. ---------------
+    # These are the rates for prompts up to 272,000 tokens; longer ones cost more. A daily row cannot see prompt size.
+    "gpt-6.3-astra": [_p(8, 40, 0.40, source=OPENAI_SOURCE)],
+    "gpt-6.2-astra": [_p(8, 40, 0.40, source=OPENAI_SOURCE)],
+    "gpt-6.2-sol": [_p(2, 10, 0.10, source=OPENAI_SOURCE)],
+    "gpt-6.1-sol": [_p(2, 10, 0.10, source=OPENAI_SOURCE)],
+    "gpt-6.1-terra": [_p(1, 5, 0.05, source=OPENAI_SOURCE)],
+    "gpt-6-sol": [_p(2, 10, 0.20, source=OPENAI_SOURCE)],
+    "gpt-6-luna": [_p(0.10, 0.50, 0.01, source=OPENAI_SOURCE)],
     "gpt-6-astra": [_p(10, 50, 1.00, write_1h=12.50, source=OPENAI_SOURCE)],
     "gpt-5.6-sol": [
         _p(5, 30, 0.50, source=OPENAI_SOURCE),
         _p(4, 20, 0.40, since=date(2026, 8, 21), source=OPENAI_SOURCE + " — promotional, at least to 2026-11-21"),
+        # The launch price was listed again on 2026-12-15. The exact day it came back was not published, so this
+        # uses the day after the promotion's last announced day.
+        _p(5, 30, 0.50, since=date(2026, 11, 22), source=OPENAI_SOURCE),
     ],
     "gpt-5.6-terra": [
         _p(2.50, 15, 0.25, source=OPENAI_SOURCE),
@@ -80,8 +97,12 @@ PRICES = {
     "gpt-5.6-cyber": [_p(12.50, 75, 1.25, source=OPENAI_SOURCE)],
     "gpt-5.5": [_p(5, 30, 0.50, source=OPENAI_SOURCE)],
     "gpt-5.4": [_p(2.50, 15, 0.25, source=OPENAI_SOURCE)],
+    "gpt-5.4-mini": [_p(0.75, 4.50, 0.075, source=OPENAI_SOURCE)],
+    "gpt-5.4-nano": [_p(0.20, 1.25, 0.02, source=OPENAI_SOURCE)],
     "gpt-5.3-codex": [_p(1.75, 14, 0.175, source=OPENAI_SOURCE)],
+    "gpt-5.2-codex": [_p(1.75, 14, 0.175, source=OPENAI_CODEX_52_SOURCE)],
     "gpt-5.2": [_p(1.75, 14, 0.175, source=OPENAI_SOURCE)],
+    "gpt-5.1": [_p(1.25, 10, 0.125, source=OPENAI_SOURCE)],
 }
 
 #: Models seen in real logs that deliberately have no price: internal or undocumented, so they stay unpriced.
@@ -92,16 +113,28 @@ KNOWN_UNPRICED = {
 
 _seen_unpriced: dict[str, int] = {}
 
+#: What may follow a model id and still be the same model: a snapshot date, ``-latest``, a Bedrock or Vertex
+#: version, or Claude Code's ``[1m]`` context marker.
+_SAME_MODEL = re.compile(r"(-latest|[-@]\d{8}|-\d{4}-\d{2}-\d{2})?(-v\d+(:\d+)?)?(\[1m\])?", re.ASCII)
+
+
+def match_model(model, table):
+    """The key in ``table`` naming this exact model, or None.
+
+    A plain prefix is not enough: ``claude-opus-5-6`` starts with ``claude-opus-5`` and is a different model at a
+    different price.
+    """
+    return next((k for k in table if model.startswith(k) and _SAME_MODEL.fullmatch(model[len(k):])), None)
+
 
 def price_for(model, day=None):
     """The Price in force for a model on a given day, or None when the model has no published rate."""
     if not model:
         return None
-    entries = PRICES.get(model)
-    if entries is None:
-        entries = next((v for k, v in PRICES.items() if model.startswith(k)), None)
-    if entries is None:
+    key = match_model(model, PRICES)
+    if key is None:
         return None
+    entries = PRICES[key]
     applicable = [e for e in entries if e.since is None or (day is not None and day >= e.since)]
     # Before the first dated entry, the launch price (the one with no `since`) applies.
     return max(applicable, key=lambda e: e.since or date.min) if applicable else entries[0]

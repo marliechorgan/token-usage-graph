@@ -139,6 +139,10 @@ class TestGrouping:
         _, totals, _, _ = chart.load([path], "model")
         assert totals == {"claude-opus-5": 10, "claude-haiku-4-5": 20, "gpt-6-astra": 5}
 
+    def test_a_new_model_is_not_drawn_as_the_one_its_id_starts_with(self):
+        names = [chart.model_name({"model": m}) for m in ("claude-opus-5", "claude-opus-5-6", "claude-opus-5-7")]
+        assert names == ["claude-opus-5", "claude-opus-5-6", "claude-opus-5-7"]
+
     def test_every_grouper_is_reachable_from_the_cli(self, tmp_path):
         path = write_csv(tmp_path / "c.csv",
                          [row("2026-09-01", "codex", ".codex", "gpt-6-astra", "transcript", inp=1_000_000)])

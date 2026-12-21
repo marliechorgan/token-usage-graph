@@ -27,6 +27,7 @@ if not __package__:  # run as a file from a clone: make the package importable w
     sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from token_usage_graph import pricing
+from token_usage_graph.costs import COUNTED_KINDS
 
 __all__ = ["load", "main", "render"]
 
@@ -36,8 +37,6 @@ BILLION = 1e9
 HUES = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#4a3aa7", "#e34948"]
 SURFACE, INK, INK_SOFT, MUTED, GRID, AXIS = "#fcfcfb", "#0b0b0b", "#52514e", "#898781", "#e1e0d9", "#c3c2b7"
 
-#: Row kinds that are a real count rather than an estimate.
-COUNTED_KINDS = {"transcript", "api-report"}
 
 TOOL_LABELS = {
     "claude-code": "Claude Code", "codex": "Codex", "cline": "Cline", "roo-code": "Roo Code",
@@ -48,7 +47,6 @@ TOOL_LABELS = {
 
 #: Prices are dated, per model, and live in pricing.py. A model with no published rate stays unpriced rather
 #: than borrowing a neighbour's: see pricing.unpriced_models().
-PRICE_FAMILIES = tuple(pricing.PRICES)
 
 
 def series_name(row) -> str:
@@ -69,10 +67,7 @@ def tool_name(row) -> str:
 def model_name(row) -> str:
     """One series per model. Dated ids collapse onto their family so a release does not split the series."""
     model = row["model"] or "unknown"
-    for family in PRICE_FAMILIES:
-        if model.startswith(family):
-            return family
-    return model
+    return pricing.match_model(model, pricing.PRICES) or model
 
 
 #: What `--by` groups the stacked bars by.
@@ -189,11 +184,11 @@ def render(months, totals, value, unpriced, out_path, title="Tokens per month", 
               frameon=False, fontsize=8.8, handlelength=1.1, handleheight=1.1, borderaxespad=0, columnspacing=1.4)
 
     span = (f"{datetime.strptime(labels[0], '%Y-%m'):%b %Y} – {datetime.strptime(labels[-1], '%Y-%m'):%b %Y}")
-    hero = (f"≈{total / BILLION:.0f} billion tokens" if total >= BILLION else f"≈{total / 1e6:.0f} million tokens")
+    hero = (f"{total / BILLION:.1f} billion tokens" if total >= BILLION else f"≈{total / 1e6:.0f} million tokens")
     subtitle = (
         f"Every source with a token record, {span}. {format_tokens(counted)} counted, one count per API call; "
-        f"{format_tokens(total - counted)} estimated (stats caches corrected for line duplication, chat exports "
-        "sized from text length).\nNot counted: products with no token record, cloud sessions, other machines, "
+        f"{format_tokens(total - counted)} estimated (from Claude Code's stats cache, or from an imported "
+        "chat export).\nNot counted: products with no token record, cloud sessions, other machines, "
         "and anything the tools have already pruned."
     )
     if show_prices:

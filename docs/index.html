@@ -587,16 +587,16 @@ function decodeHash(h){
 }
 
 // ---- B. Read Claude Code transcripts ----
-// Weights by model-id prefix, longest match wins (the same table as meter.py); the family picks colour and price.
+// Weights by exact model id (the same table and rule as meter.py); the family picks colour and price.
 const LOG_WEIGHTS = { 'claude-haiku-4-5':1, 'claude-haiku-5-5':1, 'claude-sonnet-5':1.5, 'claude-sonnet-5-5':1.5,
   'claude-opus-5':2.75, 'claude-opus-5-5':2.2, 'claude-fable-5-1':10, 'claude-fable-5-2':7.9 };
+const SAME_MODEL = /^(-latest|[-@]\d{8}|-\d{4}-\d{2}-\d{2})?(-v\d+(:\d+)?)?(\[1m\])?$/;
 const FAMILY_WEIGHT = { haiku:1, sonnet:1.5, opus:2.2, fable:7.9 };
 function logModel(model){
   const m = String(model || '').toLowerCase();
   const fam = ['haiku','sonnet','opus','fable'].find(f => m.indexOf(f) >= 0);
   if (!fam) return null;
-  let best = '';
-  Object.keys(LOG_WEIGHTS).forEach(k => { if (m.indexOf(k) === 0 && k.length > best.length) best = k; });
+  const best = Object.keys(LOG_WEIGHTS).find(k => m.indexOf(k) === 0 && SAME_MODEL.test(m.slice(k.length)));
   return { fam, w: best ? LOG_WEIGHTS[best] : FAMILY_WEIGHT[fam], estimated: !best };
 }
 function newLog(){ return { calls:new Map(), lines:0, dupLines:0, transcriptLines:0, skipped:{}, estimated:{} }; }

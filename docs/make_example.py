@@ -13,6 +13,7 @@ README's weekly-limit section. That mode writes no files outside its temporary d
 
     python3 docs/make_example.py
     python3 docs/make_example.py --meter
+    python3 docs/make_example.py --keep ./example    # also keep the made-up machine's full report there
 """
 
 from __future__ import annotations
@@ -196,6 +197,7 @@ def main() -> int:
     os.environ.pop("CLAUDE_CONFIG_DIR", None)  # the scanner reads it whatever home it is given
     if "--meter" in sys.argv[1:]:
         return meter_example()
+    keep = os.path.abspath(sys.argv[sys.argv.index("--keep") + 1]) if "--keep" in sys.argv[1:-1] else None
     with tempfile.TemporaryDirectory() as tmp:
         home = Path(tmp) / "home"
         write_claude(home)
@@ -211,6 +213,8 @@ def main() -> int:
         finally:
             os.chdir(cwd)
         shutil.copyfile(work / "token-usage-graph" / "by-source.png", DOCS / "example.png")
+        if keep:
+            shutil.copytree(work / "token-usage-graph", keep, dirs_exist_ok=True)
     print("$ token-usage-graph report --prices")
     print(console.getvalue(), end="")
     print(f"\ncopied by-source.png to {DOCS / 'example.png'}", file=sys.stderr)

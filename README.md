@@ -27,7 +27,8 @@ gaps named.
 
 The output below is from a synthetic machine: six months of Claude Code with only the last month of
 transcripts left, and three months of Codex. [`docs/make_example.py`](docs/make_example.py) builds it and
-regenerates this output and the chart.
+regenerates this output and the chart; add `--keep ./example` to keep the
+whole report and look through it.
 
 ```console
 $ token-usage-graph report --prices
@@ -46,12 +47,16 @@ sources found: 3; checked and absent: 6 (both listed in census-summary.json)
   no surviving transcripts to measure a duplication factor for claude-opus-4-6; their cache rows use the default 2.2
   no token record: .claude 2026-03-02..2026-03-08 (34 prompts on 7 days)
 wrote ./token-usage-graph/census.csv and census-summary.json
+
+at API list prices: $5,267, of which $3,556 (68%) rests on estimated rows
+cost by month: 2026-03 $214 · 2026-04 $367 · 2026-05 $847 · 2026-06 $1,089 · 2026-07 $1,336 · 2026-08 $1,413
+cost by model: claude-opus-5 $3,477 · claude-sonnet-5 $617 · claude-opus-4-6 $581 · gpt-5.6-terra $437 · claude-haiku-4-5 $155
 wrote ./token-usage-graph/by-source.png  (6.7B tokens across 2 sources)
-  prices: https://platform.claude.com/docs/en/about-claude/pricing (checked 2026-09-12)
-          https://developers.openai.com/api/docs/pricing (checked 2026-09-12)
+  prices: https://platform.claude.com/docs/en/about-claude/pricing (checked 2026-12-21)
+          https://developers.openai.com/api/docs/pricing (checked 2026-12-15)
 wrote ./token-usage-graph/by-model.png  (6.7B tokens across 5 models)
-  prices: https://platform.claude.com/docs/en/about-claude/pricing (checked 2026-09-12)
-          https://developers.openai.com/api/docs/pricing (checked 2026-09-12)
+  prices: https://platform.claude.com/docs/en/about-claude/pricing (checked 2026-12-21)
+          https://developers.openai.com/api/docs/pricing (checked 2026-12-15)
 ```
 
 ![Tokens per month on the synthetic machine, stacked by source, with counted and estimated bars distinguished](docs/example.png)
@@ -63,7 +68,7 @@ Four files land in the output directory.
 | `by-source.png` | tokens per month, one colour per tool and config directory |
 | `by-model.png` | the same months, one colour per model |
 | `census.csv` | one row per day, tool, config, model and kind, with every token bucket |
-| `census-summary.json` | totals by tool, config, model, month and kind; coverage; gaps; price sources |
+| `census-summary.json` | totals by tool, config, model, month and kind; coverage; gaps; with `--prices`, the cost by month and by model, how much of it rests on estimates, and the price sources |
 
 The summary holds counts only: no prompt text and no file contents, and it lists paths under your home directory
 as `~/...`. It is safe to share.
@@ -383,6 +388,9 @@ git clone https://github.com/marliechorgan/token-usage-graph && cd token-usage-g
 python3 src/token_usage_graph/report.py --out ./out
 ```
 
+From a clone, every `token-usage-graph <command>` below or above is `python3 src/token_usage_graph/<command>.py`, for example
+`python3 src/token_usage_graph/chart.py out/by-model.png out/census.csv --by model`.
+
 Only the chart needs matplotlib. The scanner, the importers and the pricing are standard library.
 
 To use it as a Claude Code skill, clone it into your skills directory and ask in plain English:
@@ -407,7 +415,7 @@ git clone https://github.com/marliechorgan/token-usage-graph ~/.claude/skills/to
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
-.venv/bin/python -m pytest        # 106 tests against synthetic fixtures; no real home directory is read
+.venv/bin/python -m pytest        # 135 tests against synthetic fixtures; no real home directory is read
 .venv/bin/python -m ruff check .
 .venv/bin/python docs/make_example.py   # regenerate the example above and docs/example.png
 .venv/bin/python docs/make_example.py --meter   # regenerate the weekly-limit example

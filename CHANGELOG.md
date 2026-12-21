@@ -14,9 +14,21 @@ All notable changes to this project are documented here. The format follows
   ten-line status line script, it measures units per meter point with a day-block bootstrap range and compares
   the formula with raw-token and request-count fits. `--self-check` shuffles the readings to show the fit
   collapses. `report --meter` prints the log-only part after the scan.
+- `report --prices` prints the cost by month and by model, says how much of it rests on estimated rows, and saves both with
+  the price sources in `census-summary.json`. Before, dollars appeared only in the chart image, for the whole period.
+- A weekly check that fails when either vendor lists a model the price table does not know (`tools/new_models.py`).
+- `docs/make_example.py --keep DIR` keeps the made-up machine's whole report.
 
 ### Fixed
 
+- A machine with no logs is told so, instead of being shown a usage error. An output folder that cannot be
+  made is one plain line.
+- A new model is no longer priced, weighted or charted as an older one whose id it starts with. Opus 5.6 was
+  valued at Opus 5 rates, Sonnet 5.6 at Sonnet 5 rates and Fable 5.2 at Fable 5 rates. An id now matches only the same
+  model, allowing for a snapshot date, `-latest`, a cloud version suffix or `[1m]`; anything else is reported as
+  unpriced until it is added. Variants such as `gpt-5.5-pro`, once valued as the base model, are unpriced too.
+- Prices added or checked against the vendors' pages for Fable 5.2, Opus 5.6, Sonnet 5.6, the GPT-6 family, GPT-5.4 mini
+  and nano, GPT-5.2-Codex and GPT-5.1. GPT-5.6 Sol is back at its launch price after its promotion.
 - Opus 5.5, Sonnet 5.5 and Haiku 5.5 have their own prices. Opus 5.5 and Sonnet 5.5 were being priced as the shorter
   ids they start with, and Haiku 5.5 was unpriced.
 - A config dir linked to another's transcripts still has its own stats cache read. A dir linked only after a merge

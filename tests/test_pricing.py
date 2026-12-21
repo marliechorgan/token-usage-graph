@@ -37,6 +37,10 @@ class TestDatedPrices:
         assert usd("gpt-5.6-sol", date(2026, 7, 16), output=MTOK) == pytest.approx(30.0)
         assert usd("gpt-5.6-sol", date(2026, 9, 1), output=MTOK) == pytest.approx(20.0)
 
+    def test_gpt_5_6_sol_returns_to_its_launch_price(self):
+        assert usd("gpt-5.6-sol", date(2026, 11, 21), inp=MTOK) == pytest.approx(4.0)
+        assert usd("gpt-5.6-sol", date(2026, 12, 15), inp=MTOK) == pytest.approx(5.0)
+
     def test_the_cut_applies_from_its_effective_day_not_before(self):
         assert usd("gpt-5.6-terra", date(2026, 7, 29), inp=MTOK) == pytest.approx(2.50)
         assert usd("gpt-5.6-terra", date(2026, 7, 30), inp=MTOK) == pytest.approx(2.00)
@@ -70,6 +74,28 @@ class TestRates:
         assert usd("claude-sonnet-5-5", date(2026, 10, 1), cache_read=MTOK) == pytest.approx(0.10)
         assert usd("claude-haiku-5-5", date(2026, 10, 1), output=MTOK) == pytest.approx(0.50)
         assert usd("claude-opus-5", date(2026, 10, 1), inp=MTOK) == pytest.approx(5)
+
+    def test_todays_models_have_their_own_prices(self):
+        day = date(2026, 12, 21)
+        assert usd("claude-opus-5-6", day, inp=MTOK) == pytest.approx(4)
+        assert usd("claude-opus-5-6", day, cache_read=MTOK) == pytest.approx(0.20)
+        assert usd("claude-sonnet-5-6", day, cache_read=MTOK) == pytest.approx(0.10)
+        assert usd("claude-fable-5-2", day, inp=MTOK) == pytest.approx(8)
+        assert usd("claude-fable-5-2", day, cache_read=MTOK) == pytest.approx(0.20)
+        assert usd("gpt-6.3-astra", day, output=MTOK) == pytest.approx(40)
+        assert usd("gpt-5.4-mini", day, inp=MTOK) == pytest.approx(0.75)
+
+    @pytest.mark.parametrize("model", [
+        "claude-opus-5-7", "claude-opus-5-10", "claude-sonnet-5-7-20270301", "claude-opus-50", "claude-opus-5-mini",
+        "claude-opus-5-fast", "gpt-5.5-pro", "gpt-5.55", "gpt-6-astra-law", "claude-opus-5\n", "claude-opus-5-2026"])
+    def test_a_model_we_have_not_listed_is_unpriced_even_if_it_starts_with_one_we_have(self, model):
+        assert pricing.price_for(model, date(2027, 3, 1)) is None
+
+    @pytest.mark.parametrize("model", [
+        "claude-opus-5-6", "claude-opus-5-6-20261221", "claude-opus-5-6@20261221", "claude-opus-5-6[1m]",
+        "claude-opus-5-6-latest", "claude-opus-5-6-20261221-v1:0", "claude-opus-5-6-v1"])
+    def test_every_spelling_of_one_model_gets_its_price(self, model):
+        assert pricing.match_model(model, pricing.PRICES) == "claude-opus-5-6"
 
     def test_a_dated_snapshot_id_matches_its_family(self):
         assert usd("claude-haiku-4-5-20251001", date(2026, 9, 1), inp=MTOK) == pytest.approx(1.0)
